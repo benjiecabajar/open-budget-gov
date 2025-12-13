@@ -42,13 +42,13 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           Text(
             "Regional Budget Distribution",
             style: TextStyle(
-              fontSize: 24,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
               color: _primaryColor,
               letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 1),
           Text(
             "Budget allocation across all regions",
             style: TextStyle(
@@ -62,7 +62,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
             color: Colors.grey[300],
             height: 1,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 13),
           _buildContent(),
         ],
       ),
@@ -90,7 +90,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
             itemBuilder: (context, index) {
               final region = visibleRegions[index];
               return Padding( 
-                padding: const EdgeInsets.only(bottom: 5.0),
+                padding: const EdgeInsets.only(bottom: 4.0),
                 child: _buildRegionCard(region),
               );
             },
@@ -107,8 +107,6 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
   }
 
   Widget _buildRegionCard(ListOfRegions region) {
-    final difference = region.totalBudgetGaaPesos - region.totalBudgetPesos;
-    final change = region.percentDifferenceNepGaa;
 
     String description;
     switch (region.code) {
@@ -211,10 +209,21 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           title: Text(
             description,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Colors.black87,
+              color: Color.fromARGB(255, 0, 0, 0),
               height: 1.3,
+            ),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4.0),
+            child: Text(
+              'Code: ${region.code}',
+              style: TextStyle(
+                color: _primaryColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           trailing: TweenAnimationBuilder<double>(
@@ -242,7 +251,6 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
                   const SizedBox(height: 10),
                   _buildStatRow(region),
                   const SizedBox(height: 10),
-                  _buildChangeIndicator(difference, change),
                 ],
               ),
             )
@@ -266,10 +274,10 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
         const SizedBox(width: 12),
         Expanded(
           child: _buildStatItem(
-            'Region Code',
-            region.code,
-            Icons.tag,
-            _primaryColor,
+            'Change',
+            '${_formatLargeNumber(region.totalBudgetGaaPesos - region.totalBudgetPesos, showSign: true)}  ${region.percentDifferenceNepGaa >= 0 ?"": ""}',
+            region.percentDifferenceNepGaa >= 0 ? Icons.trending_up : Icons.trending_down,
+            region.percentDifferenceNepGaa >= 0 ? _successColor : _errorColor,
           ),
         ),
       ],
@@ -278,10 +286,22 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
 
   Widget _buildStatItem(String label, String value, IconData icon, Color color) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start, 
       children: [
-        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-        Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.w500)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value, 
+            style: TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
+            maxLines: 1,
+          ),
+        ),
       ],
     );
   }
@@ -294,17 +314,17 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-              Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+              Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start, 
             children: [
               Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-              Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+              Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
         ),
@@ -312,35 +332,15 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
     );
   }
 
-  Widget _buildChangeIndicator(num difference, num change) {
-    final isPositive = difference >= 0;
-    final color = isPositive ? _successColor : _errorColor;
-    final icon = isPositive ? Icons.trending_up : Icons.trending_down;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${isPositive ? '+' : ''}${_formatLargeNumber(difference)}',
-              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
-            style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
+  String _formatLargeNumber(num? number, {bool showSign = false}) {
+    if (number == null || number == 0) return '₱0';
+    String sign = showSign ? (number > 0 ? '+' : (number < 0 ? '-' : '')) : '';
+    final absNumber = number.abs();
+    if (absNumber >= 1e12) return '$sign₱${(absNumber / 1e12).toStringAsFixed(2)}T';
+    if (absNumber >= 1e9) return '$sign₱${(absNumber / 1e9).toStringAsFixed(2)}B';
+    if (absNumber >= 1e6) return '$sign₱${(absNumber / 1e6).toStringAsFixed(2)}M';
+    return '$sign₱${_formatNumber(absNumber)}';
   }
 
   Widget _buildLoadingState() {
@@ -527,7 +527,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
         ), 
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -535,7 +535,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
             Text(
               _isExpanded ? 'Show Less' : 'Show All ${widget.regions.length} Regions',
               style: const TextStyle(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w600, 
                 fontSize: 13,
               ),
             ),
@@ -558,11 +558,5 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
         );
   }
 
-  String _formatLargeNumber(num? number) {
-    if (number == null || number == 0) return '₱0';
-    if (number >= 1e12) return '₱${(number / 1e12).toStringAsFixed(2)}T';
-    if (number >= 1e9) return '₱${(number / 1e9).toStringAsFixed(2)}B';
-    if (number >= 1e6) return '₱${(number / 1e6).toStringAsFixed(2)}M';
-    return '₱${_formatNumber(number)}';
-  }
+  
 }

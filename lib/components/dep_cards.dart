@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
+import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/pages/dep_details_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DepartmentCards extends StatefulWidget {
   final bool isLoading;
@@ -60,7 +64,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget  _buildHeader() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -75,17 +79,17 @@ class _DepartmentCardsState extends State<DepartmentCards> {
                   Text(
                     "Budget by Department",
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: _primaryColor,
                       letterSpacing: -0.3,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 1),
                   Text(
                     "All departments with budget allocation",
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13,
                       color: Colors.grey[600],
                       height: 1.4,
                     ),
@@ -205,7 +209,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           itemBuilder: (context, index) {
             final dept = visibleDepartments[index];
             return Padding(
-              padding: const EdgeInsets.only(bottom: 5.0),
+              padding: const EdgeInsets.only(bottom: 4.0),
               child: _buildDepartmentCard(dept),
             );
           },
@@ -261,12 +265,12 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             ),
             child: const Icon(Icons.account_balance, color: Colors.white, size: 18),
           ),
-          title: Text(
+          title: Text( 
             dept.description,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Colors.black87,
+              color: Color.fromARGB(221, 22, 22, 22),
               height: 1.3,
             ),
           ),
@@ -275,7 +279,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             child: Text(
               'Code: ${dept.code}',
               style: TextStyle(
-                color: _primaryColor,
+                color: _primaryColor, 
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
@@ -346,8 +350,8 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-        Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.w500)),
+        Text(value, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ],
     );
   }
@@ -360,7 +364,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-              Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+              Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
         ),
@@ -370,7 +374,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
-              Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+              Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
         ),
@@ -383,29 +387,41 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     final color = isPositive ? _successColor : _errorColor;
     final icon = isPositive ? Icons.trending_up : Icons.trending_down;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${isPositive ? '+' : ''}${_formatLargeNumber(difference)}',
-              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
+          child: Text(
+            "Insertion",
+            style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500),
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
-            style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${isPositive ? '+' : ''}${_formatLargeNumber(difference)}',
+                  style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
+                style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -427,7 +443,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
               )
             : Text(
                 'View Full Details',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _surfaceColor),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _surfaceColor),
               ),
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
@@ -583,38 +599,80 @@ class _DepartmentCardsState extends State<DepartmentCards> {
   }
 
   void _navigateToDetails(ListOfAllDepartmets dept) async {
-    setState(() {
-      _loadingDeptCode = dept.code;
-    });
-    
-    await Navigator.push(
+    final prefs = await SharedPreferences.getInstance();
+    final detailsCacheString = prefs.getString('department_details_cache');
+    final cacheKey = 'department-details:${dept.code}:${widget.selectedYear}:NEP';
+    DepartmentDetails? prefetchedDetails;
+
+    if (detailsCacheString != null) {
+      final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
+      if (detailsCache.containsKey(cacheKey)) {
+        prefetchedDetails = DepartmentDetails.fromJson(detailsCache[cacheKey]);
+      }
+    }
+
+    if (prefetchedDetails == null) {
+      setState(() {
+        _loadingDeptCode = dept.code;
+      });
+    }
+
+    final totalDepartments = widget.departments.length;
+    final prefetchedCount = await _getPrefetchedCount();
+
+    Navigator.push(
+      // ignore: use_build_context_synchronously
       context,
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => DepartmentDetailsPage(
           departmentCode: dept.code,
           departmentDescription: dept.description,
           year: widget.selectedYear,
+          prefetchedCount: prefetchedCount,
+          totalDepartments: totalDepartments,
+          prefetchedDetails: prefetchedDetails,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          const begin = Offset(1.0, 0.0);
-          const end = Offset.zero;
-          const curve = Curves.easeInOut;
-          var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-          return SlideTransition(
-            position: animation.drive(tween),
+          final slideIn = SlideTransition(
+            position: Tween<Offset>( 
+              begin: const Offset(1.0, 0.0),
+              end: Offset.zero,
+            ).chain(CurveTween(curve: Curves.easeInOut)).animate(animation),
             child: child,
+          );
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset.zero,
+              end: const Offset(-0.25, 0.0),
+            ).chain(CurveTween(curve: Curves.easeInOut)).animate(secondaryAnimation),
+            child: slideIn,
           );
         },
       ),
-    );
-    
-    if (mounted) {
-      setState(() {
-        _loadingDeptCode = null;
-      });
-    }
+    ).then((_) {
+      if (mounted) {
+        setState(() {
+          _loadingDeptCode = null;
+        });
+      }
+    });
   }
 
+  Future<int> _getPrefetchedCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    final detailsCacheString = prefs.getString('department_details_cache');
+    if (detailsCacheString == null) return 0;
+
+    final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
+    int count = 0;
+    for (var dept in widget.departments) {
+      final cacheKey = 'department-details:${dept.code}:${widget.selectedYear}:NEP';
+      if (detailsCache.containsKey(cacheKey)) {
+        count++;
+      }
+    }
+    return count;
+  }
   String _formatNumber(num? number) {
     if (number == null) return "0";
     return number.toStringAsFixed(0).replaceAllMapped(

@@ -69,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isRegionsLoading = false;
   bool _isExpensesLoading = false;
   String? _errorMessage;
+  bool _isChangingYear = false;
   String? _regionsErrorMessage;
   String? _expensesErrorMessage;
   int _totalNepBudget = 0;
@@ -137,7 +138,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _totalNepBudget = cachedData.totalNepBudget;
         _totalDepartments = cachedData.totalDepartments;
         _totalProjects = cachedData.totalProjects;
-        _isLoading = false;
       });
 
       _prefetchDepartmentDetails(cachedData.departments);
@@ -173,14 +173,12 @@ class _HomeScreenState extends State<HomeScreen> {
         _departments = departments;
         _totalNepBudget = yearlyNepBudget;
         _totalDepartments = departments.length;
-        _isLoading = false;
       });
 
       _prefetchDepartmentDetails(departments);
     } catch (e) {
       setState(() {
         _errorMessage = e.toString();
-        _isLoading = false;
       });
     }
   }
@@ -221,13 +219,15 @@ class _HomeScreenState extends State<HomeScreen> {
     Map<String, dynamic> detailsCache = detailsCacheString != null ? jsonDecode(detailsCacheString) : {};
 
     List<Future> prefetchFutures = [];
-
+    bool needsSave = false;
     for (var dept in departments) {
       final cacheKey = 'department-details:${dept.code}:$_selectedYear:NEP';
       if (!detailsCache.containsKey(cacheKey)) {
+        needsSave = true; // Mark that we are fetching new data
         prefetchFutures.add(
           fetchDepartmentDetails(code: dept.code, year: _selectedYear, type: 'NEP').then((details) {
             detailsCache[cacheKey] = details.toJson();
+            // We will save all at once after Future.wait
           }).catchError((e) {
             // ignore
           })
@@ -235,12 +235,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    if (prefetchFutures.isNotEmpty) {
+    if (needsSave) {
       await Future.wait(prefetchFutures);
       final String encodedDetails = jsonEncode(detailsCache);
       await prefs.setString('department_details_cache', encodedDetails);
       
-      _calculateTotalProjectsFromDetails(departments);
+      // After fetching is complete, recalculate totals
+      await _calculateTotalProjectsFromDetails(departments);
     }
   }
 
@@ -258,7 +259,6 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _regions = cachedRegions;
         _totalRegions = cachedRegions.length;
-        _isRegionsLoading = false;
       });
       return;
     }
@@ -278,12 +278,10 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _regions = regions;
         _totalRegions = regions.length;
-        _isRegionsLoading = false;
       });
     } catch (e) {
       setState(() {
         _regionsErrorMessage = e.toString();
-        _isRegionsLoading = false;
       });
     }
   }
@@ -301,7 +299,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final cachedExpenses = _expensesCache[cacheKey]!;
       setState(() {
         _expenses = cachedExpenses;
-        _isExpensesLoading = false;
       });
       return;
     }
@@ -320,12 +317,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _saveExpensesCacheToDisk();
       setState(() {
         _expenses = expenses;
-        _isExpensesLoading = false;
       });
     } catch (e) {
       setState(() {
         _expensesErrorMessage = e.toString();
-        _isExpensesLoading = false;
       });
     }
   }
@@ -338,8 +333,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onYearChanged(String? newValue) {
     if (newValue != null && newValue != _selectedYear) {
-      setState(() => _selectedYear = newValue);
-      _refreshData();
+      setState(() {
+        _selectedYear = newValue;
+        _isChangingYear = true;
+      });
+      _refreshData().then((_) {
+        if (mounted) setState(() => _isChangingYear = false);
+      });
+    }
+  }
+
+  Future<void> _refreshData() async {
+    setState(() {
+      _isLoading = true;
+      _isRegionsLoading = true;
+      _isExpensesLoading = true;
+    });
+    await Future.wait([
+      _fetchDepartments(),
+      _fetchRegions(),
+      _fetchExpenses()
+    ]);
+    if (mounted) {
+      setState(() { _isLoading = false; _isRegionsLoading = false; _isExpensesLoading = false; });
     }
   }
 
@@ -360,48 +376,63 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _refreshData,
         color: _accentColor,
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          physics: const AlwaysScrollableScrollPhysics(), 
+          child: Stack(
             children: [
-              _buildHeroSection(),
-              const SizedBox(height: 10),
-              _buildStatsGrid(),
-              const SizedBox(height: 16),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                child: DepartmentCards(
-                  key: ValueKey('departments-$_selectedYear'),
-                  isLoading: _isLoading,
-                  errorMessage: _errorMessage,
-                  departments: _departments,
-                  selectedYear: _selectedYear,
-                  selectedType: 'NEP',
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeroSection(),
+                  const SizedBox(height: 10),
+                  _buildStatsGrid(),
+                  const SizedBox(height: 16),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    child: DepartmentCards(
+                      key: ValueKey('departments-$_selectedYear'),
+                      isLoading: _isLoading,
+                      errorMessage: _errorMessage,
+                      departments: _departments,
+                      selectedYear: _selectedYear,
+                      selectedType: 'NEP',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    child: RegionalBudgetCards(
+                      key: ValueKey('regions-$_selectedYear'),
+                      isLoading: _isRegionsLoading,
+                      errorMessage: _regionsErrorMessage,
+                      regions: _regions,
+                      selectedYear: _selectedYear,
+                    ),
+                  ),
+                  const SizedBox(height: 35),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    child: ExpenseCards(
+                      key: ValueKey('expenses-$_selectedYear'),
+                      isLoading: _isExpensesLoading,
+                      errorMessage: _expensesErrorMessage,
+                      expenses: _expenses,
+                      selectedYear: _selectedYear,
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                ],
               ),
-              const SizedBox(height: 10),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                child: RegionalBudgetCards(
-                  key: ValueKey('regions-$_selectedYear'),
-                  isLoading: _isRegionsLoading,
-                  errorMessage: _regionsErrorMessage,
-                  regions: _regions,
-                  selectedYear: _selectedYear,
+              if (_isChangingYear)
+                Positioned.fill(
+                  child: Container(
+                    color: _backgroundColor.withOpacity(0.7),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(_accentColor),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 35),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                child: ExpenseCards(
-                  key: ValueKey('expenses-$_selectedYear'),
-                  isLoading: _isExpensesLoading,
-                  errorMessage: _expensesErrorMessage,
-                  expenses: _expenses,
-                  selectedYear: _selectedYear,
-                ),
-              ),
-              const SizedBox(height: 40),
             ],
           ),
         ),
@@ -409,26 +440,18 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _refreshData() async {
-    await Future.wait([
-      _fetchDepartments(),
-      _fetchRegions(),
-      _fetchExpenses(),
-    ]);
-  }
-
   Widget _buildHeroSection() {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         // You can layer the gradient over the image for a nice effect
-        gradient: LinearGradient(
-          colors: [_primaryColor.withOpacity(0.9), _secondaryColor.withOpacity(0.9)],
+        gradient: LinearGradient( 
+          colors: [_primaryColor.withOpacity(0.9), _secondaryColor.withOpacity(0.9)], 
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         image: const DecorationImage(
-          // Make sure to add the asset to your pubspec.yaml file
+          // Make sure to add the asset to your pubspec.yaml file 
           image: AssetImage('assets/images/background.png'),
           fit: BoxFit.cover,
           // Adjust the opacity to make the text more readable
@@ -443,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 32, 24, 40),
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 40), 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -467,22 +490,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            const SizedBox(height:16),
+            const SizedBox(height: 16),
             const Text(
               "Philippine National Budget",
               style: TextStyle(
-                fontSize: 32,
+                fontSize: 30,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
                 letterSpacing: -1,
                 height: 1.1,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             Text(
               "Track budget allocations and expenditures across departments, regions, and programs.",
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 color: Colors.white.withOpacity(0.9),
                 fontWeight: FontWeight.w400,
                 height: 1.6,
@@ -496,210 +519,193 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildStatsGrid() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: [
-          _buildLargeStatCard(
-            iconWidget: Image.asset(
-              'assets/images/peso.png',
-              width: 23,
-              height: 23,
-              color: Colors.white,
-            ),
-            title: "Total NEP Budget", // Corrected title
-            value: _formatLargeNumber(_totalNepBudget), // Corrected value
-            subtitle: "National Expenditure Program $_selectedYear", // Corrected subtitle
+    return Padding( 
+      padding: const EdgeInsets.symmetric(horizontal: 16), 
+      child: Column( 
+        children: [ 
+          _buildLargeStatCard( 
+            iconWidget: Image.asset( 
+              'assets/images/peso.png', 
+              width: 35, 
+              height: 35, 
+              color: const Color.fromARGB(255, 255, 255, 255), 
+            ), 
+            title: "Total NEP Budget", 
+            value: _formatLargeNumber(_totalNepBudget), 
+            subtitle: "National Expenditure Program $_selectedYear", 
           ), 
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Expanded(
-                child: _buildModernStatCard(
-                  icon: Icons.domain_rounded,
-                  title: "Departments",
-                  value: _totalDepartments.toString(),
-                  subtitle: "${_formatNumber(_totalProjects)} Projects",
-                  accentColor: _primaryColor,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: _buildModernStatCard(
-                  icon: Icons.location_on_rounded,
-                  title: "Regions",
-                  value: _totalRegions.toString(),
-                  subtitle: "Geographic coverage",
-                  accentColor: _secondaryColor,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLargeStatCard({
-    required Widget iconWidget,
-    required String title,
-    required String value,
-    required String subtitle,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: BoxDecoration(
-        color: _surfaceColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryColor.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Colors.grey[200]!, width: 1),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    color: _primaryColor,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 20),
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [_primaryColor, _secondaryColor],
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: iconWidget,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModernStatCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required String subtitle,
-    required Color accentColor,
-  }) {
-    return Container(
-      height: 120,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _surfaceColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Colors.grey[200]!, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: TextStyle(
-                      color: accentColor,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: _primaryColor,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      accentColor.withOpacity(0.1),
-                      accentColor.withOpacity(0.05),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  color: accentColor,
-                  size: 24,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+          const SizedBox(height: 5), 
+          Row( 
+            children: [ 
+              Expanded( 
+                child: _buildModernStatCard( 
+                  icon: Icons.domain_rounded, 
+                  title: "Departments", 
+                  value: _totalDepartments.toString(), 
+                  subtitle: "${_formatNumber(_totalProjects)} Projects", 
+                  accentColor: _primaryColor, 
+                ), 
+              ), 
+              const SizedBox(width: 5), 
+              Expanded( 
+                child: _buildModernStatCard( 
+                  icon: Icons.location_on_rounded, 
+                  title: "Regions", 
+                  value: _totalRegions.toString(), 
+                  subtitle: "Geographic coverage", 
+                  accentColor: _primaryColor, 
+                ), 
+              ), 
+            ], 
+          ), 
+        ], 
+      ), 
+    ); 
+  } 
+ 
+  Widget _buildLargeStatCard({ 
+    required Widget iconWidget, 
+    required String title, 
+    required String value, 
+    required String subtitle, 
+  }) { 
+    return Container( 
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28), 
+      decoration: BoxDecoration( 
+        gradient: LinearGradient( 
+          colors: [_primaryColor, _secondaryColor], 
+          begin: Alignment.topLeft, 
+          end: Alignment.bottomRight, 
+        ), 
+        borderRadius: BorderRadius.circular(16), 
+        boxShadow: [ 
+          BoxShadow( 
+            color: _primaryColor.withOpacity(0.3), 
+            blurRadius: 20, 
+            offset: const Offset(0, 4), 
+          ), 
+        ], 
+      ), 
+      child: Row( 
+        crossAxisAlignment: CrossAxisAlignment.start, 
+        children: [ 
+          Expanded( 
+            child: Column( 
+              crossAxisAlignment: CrossAxisAlignment.start, 
+              children: [ 
+                Text( 
+                  title, 
+                  style: TextStyle( 
+                    color: Colors.white.withOpacity(0.8), 
+                    fontSize: 14, 
+                    fontWeight: FontWeight.w600, 
+                    letterSpacing: 0.5, 
+                  ), 
+                ), 
+                const SizedBox(height: 2), 
+                Text( 
+                  value, 
+                  style: TextStyle( 
+                    color: _surfaceColor, 
+                    fontSize: 30, 
+                    fontWeight: FontWeight.w900, 
+                    letterSpacing: -1, 
+                    height: 1.2, 
+                  ), 
+                ), 
+                const SizedBox(height: 4), 
+                Text( 
+                  subtitle, 
+                  style: TextStyle( 
+                    color: Colors.white.withOpacity(0.8), 
+                    fontSize: 12, 
+                    fontWeight: FontWeight.w500, 
+                  ), 
+                ), 
+              ], 
+            ), 
+          ), 
+          const SizedBox(width: 20), 
+          iconWidget, 
+        ], 
+      ), 
+    ); 
+  } 
+ 
+  Widget _buildModernStatCard({ 
+    required IconData icon, 
+    required String title, 
+    required String value, 
+    required String subtitle, 
+    required Color accentColor, 
+  }) { 
+    return Container( 
+      height: 140, 
+      padding: const EdgeInsets.all(16), 
+      decoration: BoxDecoration( 
+        color: _surfaceColor, 
+        borderRadius: BorderRadius.circular(16), 
+        boxShadow: [ 
+          BoxShadow( 
+            color: accentColor.withOpacity(0.08), 
+            blurRadius: 20, 
+            offset: const Offset(0, 4), 
+          ), 
+        ], 
+        border: Border.all(color: Colors.grey[200]!, width: 1), 
+      ), 
+      child: Column( 
+        crossAxisAlignment: CrossAxisAlignment.start, 
+        mainAxisAlignment: MainAxisAlignment.start, 
+        children: [ 
+          const SizedBox(height: 11), 
+          Row( 
+            crossAxisAlignment: CrossAxisAlignment.start, 
+            mainAxisAlignment: MainAxisAlignment.spaceBetween, 
+            children: [ 
+              Column( 
+                crossAxisAlignment: CrossAxisAlignment.start, 
+                children: [ 
+                  Text( 
+                    value, 
+                    style: TextStyle( 
+                      color: accentColor, 
+                      fontSize: 32, 
+                      fontWeight: FontWeight.w800, 
+                      letterSpacing: -1.5, 
+                      height: 1.1, 
+                    ), 
+                  ), 
+                  Text( 
+                    title, 
+                    style: TextStyle( 
+                      color: _primaryColor, 
+                      fontSize: 15, 
+                      fontWeight: FontWeight.w700, 
+                      letterSpacing: 0.2, 
+                    ), 
+                  ), 
+                ], 
+              ), 
+              Icon( 
+                icon, 
+                color: accentColor, 
+                size: 28, 
+              ), 
+            ], 
+          ), 
+          const SizedBox(height: 4), 
+          Text( 
+            subtitle, 
+            style: TextStyle( 
+              color: Colors.grey[600], 
+              fontSize: 12, 
+              fontWeight: FontWeight.w500, 
+            ), 
+          ), 
+        ], 
+      ), 
+    ); 
   }
 
   String _formatNumber(num? number) {

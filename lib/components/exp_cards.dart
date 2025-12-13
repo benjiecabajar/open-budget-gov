@@ -21,12 +21,13 @@ class ExpenseCards extends StatefulWidget {
 
 class _ExpenseCardsState extends State<ExpenseCards> {
   final Map<String, bool> _isCardExpanded = {};
+  bool _isExpanded = false;
   
   // Modern color palette from dep_cards.dart
   final Color _primaryColor = const Color(0xFF0F4C81); // Deep navy blue
   final Color _secondaryColor = const Color(0xFF2E8BC0); // Ocean blue
   final Color _accentColor = const Color(0xFF00B4D8); // Vibrant teal
-  final Color _successColor = const Color(0xFF2E8B57); // Sea green
+  //final Color _successColor = const Color(0xFF2E8B57); // Sea green
   final Color _errorColor = const Color(0xFFDC143C); // Crimson red
   final Color _surfaceColor = Colors.white;
 
@@ -40,17 +41,17 @@ class _ExpenseCardsState extends State<ExpenseCards> {
           Text(
             'Expense Classifications',
             style: TextStyle(
-              fontSize: 24,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
               color: _primaryColor,
               letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 1),
           Text(
             "Breakdown of budget by expense category",
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               color: Colors.grey[600],
               height: 1.4,
             ),
@@ -73,13 +74,30 @@ class _ExpenseCardsState extends State<ExpenseCards> {
     } else if (widget.errorMessage != null) {
       return _buildErrorState();
     } else if (widget.expenses.isNotEmpty) {
+      final bool isCollapsible = widget.expenses.length > 5;
+      final List<Expense> visibleExpenses = isCollapsible && !_isExpanded
+          ? widget.expenses.take(5).toList()
+          : widget.expenses;
+
       return Column(
-        children: widget.expenses.map((expense) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16.0),
-            child: _buildExpenseCard(expense),
-          );
-        }).toList(),
+        children: [
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visibleExpenses.length,
+            itemBuilder: (context, index) {
+              final expense = visibleExpenses[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4.0),
+                child: _buildExpenseCard(expense),
+              );
+            },
+          ),
+          if (isCollapsible) ...[
+            const SizedBox(height: 16),
+            _buildExpansionButton(),
+          ],
+        ],
       );
     } else {
       return _buildEmptyState();
@@ -87,8 +105,8 @@ class _ExpenseCardsState extends State<ExpenseCards> {
   }
 
   Widget _buildExpenseCard(Expense expense) {
-    final difference = expense.gaa.amountPesos - expense.nep.amountPesos;
-    final change = expense.nep.amountPesos != 0 ? (difference / expense.nep.amountPesos) * 100 : 0.0;
+   // final difference = expense.gaa.amountPesos - expense.nep.amountPesos;
+    //final change = expense.nep.amountPesos != 0 ? (difference / expense.nep.amountPesos) * 100 : 0.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -112,18 +130,18 @@ class _ExpenseCardsState extends State<ExpenseCards> {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
           leading: Container(
-            width: 35,
-            height: 35,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               gradient: LinearGradient(colors: [_primaryColor, _secondaryColor]), 
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.category_rounded, color: Colors.white, size: 20),
+            child: const Icon(Icons.category_rounded, color: Colors.white, size: 18),
           ),
           title: Text(
             expense.description,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Colors.black87,
               height: 1.3,
@@ -174,8 +192,6 @@ class _ExpenseCardsState extends State<ExpenseCards> {
                   const Divider(height: 8),
                   _buildBudgetInfo(expense.nep.amountPesos, expense.gaa.amountPesos),
                   const SizedBox(height: 10),
-                  _buildChangeIndicator(difference, change),
-                  const SizedBox(height: 10),
                   ...expense.subClasses.map((subClass) => _buildSubClassTile(subClass)),
                 ],
               ),
@@ -195,8 +211,8 @@ class _ExpenseCardsState extends State<ExpenseCards> {
       ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        title: Text(subClass.description, style: TextStyle(color: _primaryColor, fontWeight: FontWeight.w700, fontSize: 14)),
-        subtitle: Text('${subClass.groups.length} groups', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+        title: Text(subClass.description, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w700, fontSize: 13)),
+        subtitle: Text('${subClass.groups.length} groups', style: TextStyle(color: Colors.grey[600], fontSize: 11)),
         onExpansionChanged: (isExpanded) {
           setState(() {
             _isCardExpanded['subclass_${subClass.code}'] = isExpanded;
@@ -230,8 +246,8 @@ class _ExpenseCardsState extends State<ExpenseCards> {
       ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-        title: Text(group.description, style: TextStyle(color: _secondaryColor, fontWeight: FontWeight.w600, fontSize: 13)),
-        subtitle: Text('${group.objects.length} objects', style: TextStyle(color: Colors.grey[600], fontSize: 11)),
+        title: Text(group.description, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 12)),
+        subtitle: Text('${group.objects.length} objects', style: TextStyle(color: Colors.grey[600], fontSize: 10)),
         onExpansionChanged: (isExpanded) {
           setState(() {
             _isCardExpanded['group_${group.code}'] = isExpanded;
@@ -291,8 +307,8 @@ class _ExpenseCardsState extends State<ExpenseCards> {
                       fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(nepBudget),
                   style: TextStyle(
-                      color: _primaryColor,
-                      fontSize: 18,
+                      color: _primaryColor, 
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.5)),
             ],
@@ -310,8 +326,8 @@ class _ExpenseCardsState extends State<ExpenseCards> {
                       fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(gaaBudget),
                   style: TextStyle(
-                      color: _secondaryColor,
-                      fontSize: 18,
+                      color: _secondaryColor, 
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.5)),
             ],
@@ -321,35 +337,41 @@ class _ExpenseCardsState extends State<ExpenseCards> {
     );
   }
 
-  Widget _buildChangeIndicator(num difference, double change) {
-    final isPositive = difference >= 0;
-    final color = isPositive ? _successColor : _errorColor;
-    final icon = isPositive ? Icons.trending_up : Icons.trending_down;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${isPositive ? '+' : ''}${_formatLargeNumber(difference)}',
-              style:
-                  TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
+  Widget _buildExpansionButton() {
+    return Center(
+      child: ElevatedButton(
+        onPressed: () {
+          setState(() {
+            _isExpanded = !_isExpanded;
+          });
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _surfaceColor,
+          foregroundColor: _primaryColor,
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _isExpanded ? 'Show Less' : 'Show All ${widget.expenses.length} Expenses',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600, 
+                fontSize: 13,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
-            style:
-                TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Icon(
+              _isExpanded ? Icons.expand_less : Icons.expand_more,
+              size: 18,
+            ),
+          ],
+        ),
       ),
     );
   }
