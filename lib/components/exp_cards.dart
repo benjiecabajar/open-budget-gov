@@ -389,44 +389,12 @@ class _ExpenseCardsState extends State<ExpenseCards> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 60),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: _surfaceColor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: _primaryColor.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  TweenAnimationBuilder(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 1500),
-                    builder: (context, value, child) {
-                      return Container(
-                        width: 60 + (20 * value),
-                        height: 60 + (20 * value),
-                        decoration: BoxDecoration(
-                          color: _primaryColor.withOpacity(0.05 * (1 - value)),
-                          shape: BoxShape.circle,
-                        ),
-                      );
-                    },
-                  ),
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(_accentColor),
-                    strokeWidth: 3,
-                  ),
-                ],
-              ),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(_primaryColor),
+              strokeWidth: 4,
             ),
             const SizedBox(height: 24),
             Text(

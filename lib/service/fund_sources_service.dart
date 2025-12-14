@@ -5,6 +5,13 @@ import 'package:budget_gov/model/funds_sources.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+// 1. Create a top-level function for parsing.
+// This function will run in a separate isolate.
+FundSource _parseFundSource(String responseBody) {
+  final parsed = jsonDecode(responseBody) as Map<String, dynamic>;
+  return FundSource.fromJson(parsed);
+}
+
 Future<String?> getLocalNetworkIP() async {
   if (!kIsWeb) {
     try {
@@ -42,8 +49,7 @@ Future<FundSource> fetchFundSourceDetails({
   final cached = prefs.getString(cacheKey);
   if (cached != null) {
     try {
-      final Map<String, dynamic> json = jsonDecode(cached) as Map<String, dynamic>;
-      return FundSource.fromJson(json);
+      return await compute(_parseFundSource, cached);
     } catch (_) {
       // ignore cache parse errors and fall through to network fetch
     }
@@ -74,7 +80,8 @@ Future<FundSource> fetchFundSourceDetails({
     } catch (_) {
       // ignore caching errors
     }
-    return FundSource.fromJson(jsonDecode(response.body));
+    // 2. Use compute to parse the JSON response in the background.
+    return await compute(_parseFundSource, response.body);
   } else {
     throw Exception('Failed to load fund source details: ${response.statusCode}');
   }

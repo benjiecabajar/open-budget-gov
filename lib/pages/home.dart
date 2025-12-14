@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/model/exp.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
 import 'package:budget_gov/service/dep_service.dart';
@@ -69,13 +70,13 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isRegionsLoading = false;
   bool _isExpensesLoading = false;
   String? _errorMessage;
-  bool _isChangingYear = false;
   String? _regionsErrorMessage;
   String? _expensesErrorMessage;
   int _totalNepBudget = 0;
   int _totalDepartments = 0;
   int _totalProjects = 0;
   int _totalRegions = 0;
+  bool _isChangingYear = false;
 
   final List<String> _years = [
     '2020', '2021', '2022', '2023', '2024', '2025', '2026',
@@ -110,21 +111,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadCachesFromDisk() async {
     final prefs = await SharedPreferences.getInstance();
     final departmentsCacheString = prefs.getString('departments_cache');
-    if (departmentsCacheString != null) {
-      final Map<String, dynamic> decodedMap = jsonDecode(departmentsCacheString);
-      _cache.addAll(decodedMap.map((key, value) => MapEntry(key, _BudgetData.fromJson(value))));
+    if (departmentsCacheString != null && departmentsCacheString.isNotEmpty) {
+      final parsedCache = await compute(_parseDepartmentsCache, departmentsCacheString);
+      _cache.addAll(parsedCache);
     }
 
     final regionsCacheString = prefs.getString('regions_cache');
     if (regionsCacheString != null) {
-      final Map<String, dynamic> decodedMap = jsonDecode(regionsCacheString);
-      _regionsCache.addAll(decodedMap.map((key, value) => MapEntry(key, (value as List).map((i) => ListOfRegions.fromJson(i)).toList())));
+      final parsedCache = await compute(_parseRegionsCache, regionsCacheString);
+      _regionsCache.addAll(parsedCache);
     }
 
     final expensesCacheString = prefs.getString('expenses_cache');
     if (expensesCacheString != null) {
-      final Map<String, dynamic> decodedMap = jsonDecode(expensesCacheString);
-      _expensesCache.addAll(decodedMap.map((key, value) => MapEntry(key, (value as List).map((i) => Expense.fromJson(i)).toList())));
+      final parsedCache = await compute(_parseExpensesCache, expensesCacheString);
+      _expensesCache.addAll(parsedCache);
     }
   }
 
@@ -186,25 +187,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _calculateTotalProjectsFromDetails(List<ListOfAllDepartmets> departments) async {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');
-    Map<String, dynamic> detailsCache = detailsCacheString != null ? jsonDecode(detailsCacheString) : {};
 
-    int totalProjects = 0;
-    bool allDetailsCached = true;
-
-    for (var dept in departments) {
-      final cacheKey = 'department-details:${dept.code}:$_selectedYear:NEP';
-      if (detailsCache.containsKey(cacheKey)) {
-        final details = DepartmentDetails.fromJson(detailsCache[cacheKey] as Map<String, dynamic>);
-        totalProjects += details.totalProjects;
-      } else {
-        allDetailsCached = false;
-      }
-    }
-
-    if (allDetailsCached && mounted) {
+    if (detailsCacheString != null) {
+      final totalProjects = await compute(_parseAndCalculateProjects, _ParseData(detailsCacheString, _selectedYear));
       setState(() {
         _totalProjects = totalProjects;
       });
+
       final cacheKey = '$_selectedYear-NEP';
       if (_cache.containsKey(cacheKey)) {
         _cache[cacheKey]!.totalProjects = totalProjects;
@@ -216,8 +205,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _prefetchDepartmentDetails(List<ListOfAllDepartmets> departments) async {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');
-    Map<String, dynamic> detailsCache = detailsCacheString != null ? jsonDecode(detailsCacheString) : {};
 
+    // Use compute to decode the large JSON string in a background isolate
+    Map<String, dynamic> detailsCache = detailsCacheString != null
+        ? await compute(jsonDecode, detailsCacheString) as Map<String, dynamic>
+        : {};
+        
     List<Future> prefetchFutures = [];
     bool needsSave = false;
     for (var dept in departments) {
@@ -338,22 +331,32 @@ class _HomeScreenState extends State<HomeScreen> {
         _isChangingYear = true;
       });
       _refreshData().then((_) {
-        if (mounted) setState(() => _isChangingYear = false);
+        if (mounted) {
+          setState(() => _isChangingYear = false);
+        }
       });
     }
   }
 
   Future<void> _refreshData() async {
+    // Only set loading state if data is not in cache for the new year
+    final departmentsCacheKey = '$_selectedYear-NEP';
+    final regionsCacheKey = '$_selectedYear-NEP';
+    final expensesCacheKey = '$_selectedYear-NEP';
+
     setState(() {
-      _isLoading = true;
-      _isRegionsLoading = true;
-      _isExpensesLoading = true;
+      _isLoading = !_cache.containsKey(departmentsCacheKey);
+      _isRegionsLoading = !_regionsCache.containsKey(regionsCacheKey);
+      _isExpensesLoading = !_expensesCache.containsKey(expensesCacheKey);
     });
+
     await Future.wait([
       _fetchDepartments(),
       _fetchRegions(),
       _fetchExpenses()
     ]);
+
+    // Ensure loading spinners are turned off after fetches complete
     if (mounted) {
       setState(() { _isLoading = false; _isRegionsLoading = false; _isExpensesLoading = false; });
     }
@@ -375,11 +378,11 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refreshData,
         color: _accentColor,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(), 
-          child: Stack(
-            children: [
-              Column(
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeroSection(),
@@ -422,19 +425,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 40),
                 ],
               ),
-              if (_isChangingYear)
-                Positioned.fill(
-                  child: Container(
-                    color: _backgroundColor.withOpacity(0.7),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(_accentColor),
-                      ),
-                    ),
+            ),
+            if (_isChangingYear)
+              Container(
+                color: _backgroundColor.withOpacity(0.8),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    valueColor: AlwaysStoppedAnimation<Color>(_primaryColor),
+                    strokeWidth: 4,
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -528,10 +530,10 @@ class _HomeScreenState extends State<HomeScreen> {
               'assets/images/peso.png', 
               width: 35, 
               height: 35, 
-              color: const Color.fromARGB(255, 255, 255, 255), 
-            ), 
+              color: Colors.white, 
+            ),
             title: "Total NEP Budget", 
-            value: _formatLargeNumber(_totalNepBudget), 
+            value: _totalNepBudget,
             subtitle: "National Expenditure Program $_selectedYear", 
           ), 
           const SizedBox(height: 5), 
@@ -541,8 +543,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _buildModernStatCard( 
                   icon: Icons.domain_rounded, 
                   title: "Departments", 
-                  value: _totalDepartments.toString(), 
-                  subtitle: "${_formatNumber(_totalProjects)} Projects", 
+                  value: _totalDepartments, 
+                  subtitleValue: _totalProjects,
                   accentColor: _primaryColor, 
                 ), 
               ), 
@@ -551,7 +553,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _buildModernStatCard( 
                   icon: Icons.location_on_rounded, 
                   title: "Regions", 
-                  value: _totalRegions.toString(), 
+                  value: _totalRegions, 
                   subtitle: "Geographic coverage", 
                   accentColor: _primaryColor, 
                 ), 
@@ -566,7 +568,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildLargeStatCard({ 
     required Widget iconWidget, 
     required String title, 
-    required String value, 
+    required num value, 
     required String subtitle, 
   }) { 
     return Container( 
@@ -603,16 +605,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   ), 
                 ), 
                 const SizedBox(height: 2), 
-                Text( 
-                  value, 
-                  style: TextStyle( 
-                    color: _surfaceColor, 
-                    fontSize: 30, 
-                    fontWeight: FontWeight.w900, 
-                    letterSpacing: -1, 
-                    height: 1.2, 
-                  ), 
-                ), 
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: value.toDouble()),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, animatedValue, child) {
+                    return Text(
+                      _formatLargeNumber(animatedValue.toInt()),
+                      style: TextStyle(
+                        color: _surfaceColor,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1,
+                        height: 1.2,
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(height: 4), 
                 Text( 
                   subtitle, 
@@ -635,9 +644,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildModernStatCard({ 
     required IconData icon, 
     required String title, 
-    required String value, 
-    required String subtitle, 
+    required num value, 
+    String? subtitle,
     required Color accentColor, 
+    num? subtitleValue,
   }) { 
     return Container( 
       height: 140, 
@@ -666,16 +676,23 @@ class _HomeScreenState extends State<HomeScreen> {
               Column( 
                 crossAxisAlignment: CrossAxisAlignment.start, 
                 children: [ 
-                  Text( 
-                    value, 
-                    style: TextStyle( 
-                      color: accentColor, 
-                      fontSize: 32, 
-                      fontWeight: FontWeight.w800, 
-                      letterSpacing: -1.5, 
-                      height: 1.1, 
-                    ), 
-                  ), 
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.0, end: value.toDouble()),
+                    duration: const Duration(milliseconds: 800),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedValue, child) {
+                      return Text(
+                        _formatNumber(animatedValue.toInt()),
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          height: 1.1,
+                        ),
+                      );
+                    },
+                  ),
                   Text( 
                     title, 
                     style: TextStyle( 
@@ -695,14 +712,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ], 
           ), 
           const SizedBox(height: 4), 
-          Text( 
-            subtitle, 
-            style: TextStyle( 
-              color: Colors.grey[600], 
-              fontSize: 12, 
-              fontWeight: FontWeight.w500, 
-            ), 
-          ), 
+          if (subtitleValue != null)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.0, end: subtitleValue.toDouble()),
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedValue, child) {
+                return Text(
+                  '${_formatNumber(animatedValue.toInt())} Projects',
+                  style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
+                );
+              },
+            )
+          else
+            Text(
+              subtitle ?? '',
+              style: TextStyle(
+                color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
+            ),
         ], 
       ), 
     ); 
@@ -723,4 +750,36 @@ class _HomeScreenState extends State<HomeScreen> {
     if (number >= 1e6) return '₱${(number / 1e6).toStringAsFixed(2)}M';
     return '₱${_formatNumber(number)}';
   }
+}
+
+Map<String, _BudgetData> _parseDepartmentsCache(String encodedMap) {
+  final Map<String, dynamic> decodedMap = jsonDecode(encodedMap);
+  return decodedMap.map((key, value) => MapEntry(key, _BudgetData.fromJson(value)));
+}
+
+Map<String, List<ListOfRegions>> _parseRegionsCache(String encodedMap) {
+  final Map<String, dynamic> decodedMap = jsonDecode(encodedMap);
+  return decodedMap.map((key, value) => MapEntry(key, (value as List).map((i) => ListOfRegions.fromJson(i)).toList()));
+}
+
+Map<String, List<Expense>> _parseExpensesCache(String encodedMap) {
+  final Map<String, dynamic> decodedMap = jsonDecode(encodedMap);
+  return decodedMap.map((key, value) => MapEntry(key, (value as List).map((i) => Expense.fromJson(i)).toList()));
+}
+
+class _ParseData {
+  final String data;
+  final String year;
+
+  _ParseData(this.data, this.year);
+}
+
+int _parseAndCalculateProjects(_ParseData payload) {
+  final Map<String, dynamic> detailsCache = jsonDecode(payload.data);
+  return detailsCache.entries
+      .where((entry) => entry.key.contains(':${payload.year}:'))
+      .fold<int>(0, (sum, entry) {
+    final details = DepartmentDetails.fromJson(entry.value as Map<String, dynamic>);
+    return sum + details.totalProjects;
+  });
 }

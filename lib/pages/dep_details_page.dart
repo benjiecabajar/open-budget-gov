@@ -1,8 +1,24 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/service/dep_details_service.dart';
+
+/// A helper class to pass data to the background isolate.
+class _PrefetchCounterPayload {
+  final String? cacheString;
+  final String year;
+
+  _PrefetchCounterPayload(this.cacheString, this.year);
+}
+
+/// A top-level function to run in a background isolate for counting prefetched items.
+int _countPrefetchedInBackground(_PrefetchCounterPayload payload) {
+  if (payload.cacheString == null) return 0;
+  final Map<String, dynamic> detailsCache = jsonDecode(payload.cacheString!);
+  return detailsCache.keys.where((key) => key.contains(':${payload.year}:')).length;
+}
 
 class DepartmentDetailsPage extends StatefulWidget {
   final String departmentCode;
@@ -65,11 +81,11 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
     while (true) {
       final detailsCacheString = prefs.getString('department_details_cache');
       if (detailsCacheString == null) {
-        yield 0;
+        yield 0; // No cache, no items.
       } else {
-        final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
-        final prefetchedKeys = detailsCache.keys.where((key) => key.contains(':${widget.year}:')).length;
-        yield prefetchedKeys;
+        // Use compute to avoid blocking the UI thread.
+        final count = await compute(_countPrefetchedInBackground, _PrefetchCounterPayload(detailsCacheString, widget.year));
+        yield count;
       }
       // Stop streaming if all departments are fetched
       if ((await _getPrefetchedCount()) >= widget.totalDepartments) break;
@@ -112,48 +128,12 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 60),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Animated loading container
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: _surfaceColor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: _primaryColor.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Background pulse animation
-                  TweenAnimationBuilder(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 1500),
-                    builder: (context, value, child) {
-                      return Container(
-                        width: 60 + (20 * value),
-                        height: 60 + (20 * value),
-                        decoration: BoxDecoration(
-                          color: _primaryColor.withOpacity(0.05 * (1 - value)),
-                          shape: BoxShape.circle,
-                        ),
-                      );
-                    },
-                  ),
-                  
-                  // Main spinner
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(_accentColor),
-                    strokeWidth: 3,
-                  ),
-                ],
-              ),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(_primaryColor),
+              strokeWidth: 4,
             ),
             const SizedBox(height: 24),
             Text(
@@ -472,12 +452,12 @@ Widget _buildSimpleBudgetInfo({
           label.toUpperCase(),
           style: TextStyle(
             color: color.withOpacity(0.8),
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 1),
         Text(
           _formatLargeNumber(amount),
           style: TextStyle(
@@ -545,72 +525,43 @@ Widget _buildInfoBadge({
 Widget _buildInsertionsCard(num insertions, num changePercent) {
   final isPositive = insertions >= 0;
   final color = isPositive ? _successColor : _errorColor;
-  final icon = isPositive ? Icons.add_circle_outline : Icons.remove_circle_outline;
+  final icon = isPositive ? Icons.trending_up : Icons.trending_down;
 
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: color.withOpacity(0.05),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: color.withOpacity(0.2), width: 1),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 14, color: color),
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
+        child: Text(
+          "Insertion",
+          style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Insertion',
-                style: TextStyle(
-                  color: color.withOpacity(0.8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _formatLargeNumber(insertions, showSign: true),
-                      style: TextStyle(
-                        color: color, 
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(1)}%',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
         ),
-      ],
-    ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _formatLargeNumber(insertions, showSign: true),
+                style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(1)}%',
+              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -1048,7 +999,6 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: Colors.black87,
-              height: 1.3,
             ),
           ),
           subtitle: Padding(
@@ -1387,8 +1337,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');
     if (detailsCacheString == null) return 0;
-
-    final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
-    return detailsCache.keys.where((key) => key.contains(':${widget.year}:')).length;
+    
+    return await compute(_countPrefetchedInBackground, _PrefetchCounterPayload(detailsCacheString, widget.year));
   }
 }

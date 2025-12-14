@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
-import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/pages/dep_details_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +33,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
   // Modern color palette
   final Color _primaryColor = const Color(0xFF0F4C81); // Deep navy blue
   final Color _secondaryColor = const Color(0xFF2E8BC0); // Ocean blue
-  final Color _accentColor = const Color(0xFF00B4D8); // Vibrant teal
+// Vibrant teal
   final Color _successColor = const Color(0xFF2E8B57); // Sea green
   final Color _errorColor = const Color(0xFFDC143C); // Crimson red
   final Color _surfaceColor = Colors.white;
@@ -127,48 +126,12 @@ class _DepartmentCardsState extends State<DepartmentCards> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 60),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Animated loading container
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: _surfaceColor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: _primaryColor.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Background pulse animation
-                  TweenAnimationBuilder(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 1500),
-                    builder: (context, value, child) {
-                      return Container(
-                        width: 60 + (20 * value),
-                        height: 60 + (20 * value),
-                        decoration: BoxDecoration(
-                          color: _primaryColor.withOpacity(0.05 * (1 - value)),
-                          shape: BoxShape.circle,
-                        ),
-                      );
-                    },
-                  ),
-                  
-                  // Main spinner
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(_accentColor),
-                    strokeWidth: 3,
-                  ),
-                ],
-              ),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF0F4C81)),
+              strokeWidth: 4,
             ),
             const SizedBox(height: 24),
             Text(
@@ -431,7 +394,12 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: isLoading ? null : () => _navigateToDetails(dept),
+        onPressed: isLoading
+            ? null
+            : () {
+                setState(() => _loadingDeptCode = dept.code);
+                _navigateToDetails(dept);
+              },
         icon: isLoading
             ? Container()
             : Icon(Icons.open_in_new_rounded, size: 16, color: _surfaceColor),
@@ -598,39 +566,18 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     );
   }
 
-  void _navigateToDetails(ListOfAllDepartmets dept) async {
-    final prefs = await SharedPreferences.getInstance();
-    final detailsCacheString = prefs.getString('department_details_cache');
-    final cacheKey = 'department-details:${dept.code}:${widget.selectedYear}:NEP';
-    DepartmentDetails? prefetchedDetails;
-
-    if (detailsCacheString != null) {
-      final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
-      if (detailsCache.containsKey(cacheKey)) {
-        prefetchedDetails = DepartmentDetails.fromJson(detailsCache[cacheKey]);
-      }
-    }
-
-    if (prefetchedDetails == null) {
-      setState(() {
-        _loadingDeptCode = dept.code;
-      });
-    }
-
+  void _navigateToDetails(ListOfAllDepartmets dept) {
     final totalDepartments = widget.departments.length;
-    final prefetchedCount = await _getPrefetchedCount();
 
     Navigator.push(
-      // ignore: use_build_context_synchronously
-      context,
+      context, // The context is safe to use here.
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => DepartmentDetailsPage(
           departmentCode: dept.code,
           departmentDescription: dept.description,
           year: widget.selectedYear,
-          prefetchedCount: prefetchedCount,
+          prefetchedCount: 0, // This will be updated by the stream on the details page.
           totalDepartments: totalDepartments,
-          prefetchedDetails: prefetchedDetails,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final slideIn = SlideTransition(
