@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:budget_gov/model/dep_details.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
 import 'package:budget_gov/pages/dep_details_page.dart';
@@ -566,20 +567,27 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     );
   }
 
-  void _navigateToDetails(ListOfAllDepartmets dept) {
+  Future<void> _navigateToDetails(ListOfAllDepartmets dept) async {
     final totalDepartments = widget.departments.length;
+    final prefetchedDetails = await _getPrefetchedDetails(dept.code);
 
     Navigator.push(
+      // ignore: use_build_context_synchronously
       context, // The context is safe to use here.
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => DepartmentDetailsPage(
           departmentCode: dept.code,
           departmentDescription: dept.description,
           year: widget.selectedYear,
+          initialData: prefetchedDetails,
           prefetchedCount: 0, // This will be updated by the stream on the details page.
           totalDepartments: totalDepartments,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          if (prefetchedDetails != null) {
+            // Use a faster fade transition if data is ready
+            return FadeTransition(opacity: animation, child: child);
+          }
           final slideIn = SlideTransition(
             position: Tween<Offset>( 
               begin: const Offset(1.0, 0.0),
@@ -605,6 +613,19 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     });
   }
 
+  Future<DepartmentDetails?> _getPrefetchedDetails(String deptCode) async {
+    final prefs = await SharedPreferences.getInstance();
+    final detailsCacheString = prefs.getString('department_details_cache');
+    if (detailsCacheString == null) return null;
+
+    final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
+    final cacheKey = 'department-details:$deptCode:${widget.selectedYear}:NEP';
+
+    if (detailsCache.containsKey(cacheKey)) {
+      return DepartmentDetails.fromJson(detailsCache[cacheKey] as Map<String, dynamic>);
+    }
+    return null;
+  }
   Future<int> _getPrefetchedCount() async {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');

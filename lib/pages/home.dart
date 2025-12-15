@@ -203,13 +203,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _prefetchDepartmentDetails(List<ListOfAllDepartmets> departments) async {
     final prefs = await SharedPreferences.getInstance();
-    final detailsCacheString = prefs.getString('department_details_cache');
-    final payload = _PrefetchPayload(detailsCacheString, departments, _selectedYear);
-    final prefetchResult = await compute(_backgroundPrefetch, payload);
+    final cacheString = prefs.getString('department_details_cache');
 
-    if (prefetchResult.needsSave) {
-      await prefs.setString('department_details_cache', prefetchResult.encodedDetails);
-      // After fetching and saving is complete, recalculate totals
+    final Map<String, dynamic> detailsCache = cacheString != null && cacheString.isNotEmpty
+        ? await compute(jsonDecode, cacheString) as Map<String, dynamic>
+        : {};
+
+    bool needsSave = false;
+
+    for (final dept in departments) {
+      final cacheKey = 'department-details:${dept.code}:$_selectedYear:NEP';
+      if (!detailsCache.containsKey(cacheKey)) {
+        try {
+          final details = await fetchDepartmentDetails(
+            code: dept.code,
+            year: _selectedYear,
+            combineBudgets: true,
+          );
+          detailsCache[cacheKey] = details.toJson();
+          needsSave = true;
+        } catch (e) {
+          // Log or handle error
+        }
+      }
+    }
+
+    if (needsSave) {
+      final String encodedDetails = await compute(jsonEncode, detailsCache);
+      await prefs.setString('department_details_cache', encodedDetails);
       if (mounted) {
         await _calculateTotalProjectsFromDetails(departments);
       }
@@ -742,49 +763,4 @@ int _parseAndCalculateProjects(_ParseData payload) {
     final details = DepartmentDetails.fromJson(entry.value as Map<String, dynamic>);
     return sum + details.statistics.totalProjects;
   });
-}
-
-class _PrefetchPayload {
-  final String? cacheString;
-  final List<ListOfAllDepartmets> departments;
-  final String year;
-
-  _PrefetchPayload(
-    this.cacheString,
-    this.departments,
-    this.year,
-  );
-}
-
-class _PrefetchResult {
-  final String encodedDetails;
-  final bool needsSave;
-
-  _PrefetchResult(this.encodedDetails, this.needsSave);
-}
-
-Future<_PrefetchResult> _backgroundPrefetch(_PrefetchPayload payload) async {
-  Map<String, dynamic> detailsCache = {};
-  if (payload.cacheString != null && payload.cacheString!.isNotEmpty) {
-    detailsCache = jsonDecode(payload.cacheString!);
-  }
-
-  bool needsSave = false;
-  for (final dept in payload.departments) {
-    final cacheKey = 'department-details:${dept.code}:${payload.year}:NEP';
-    if (!detailsCache.containsKey(cacheKey)) {
-      try {
-        final details = await fetchDepartmentDetails(
-          code: dept.code,
-          year: payload.year,
-          combineBudgets: true,
-        );
-        detailsCache[cacheKey] = details.toJson();
-        needsSave = true;
-      } catch (e) {
-        // Log error but continue prefetching other departments
-      }
-    }
-  }
-  return _PrefetchResult(jsonEncode(detailsCache), needsSave);
 }

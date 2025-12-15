@@ -18,7 +18,7 @@ Future<OperatingUnitDetails> fetchOperatingUnitByCode({
   };
 
   final prefs = await SharedPreferences.getInstance();
-  final cacheKey = 'operating-unit:$code:$year:${type ?? 'default'}';
+  final cacheKey = 'operating-unit:$code:$year:${type ?? 'default'}:$withBudget';
 
   final cachedResponse = prefs.getString(cacheKey);
   if (cachedResponse != null) {

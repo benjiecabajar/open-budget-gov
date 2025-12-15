@@ -34,7 +34,7 @@ class DepartmentDetailsPage extends StatefulWidget {
     required this.year,
     required this.prefetchedCount,
     required this.totalDepartments,
-    this.prefetchedDetails,
+    this.prefetchedDetails, DepartmentDetails? initialData,
   });
 
   @override
