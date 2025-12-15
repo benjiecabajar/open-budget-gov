@@ -76,7 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _totalDepartments = 0;
   int _totalProjects = 0;
   int _totalRegions = 0;
-  bool _isChangingYear = false;
 
   final List<String> _years = [
     '2020', '2021', '2022', '2023', '2024', '2025', '2026',
@@ -205,42 +204,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _prefetchDepartmentDetails(List<ListOfAllDepartmets> departments) async {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');
+    final payload = _PrefetchPayload(detailsCacheString, departments, _selectedYear);
+    final prefetchResult = await compute(_backgroundPrefetch, payload);
 
-    // Use compute to decode the large JSON string in a background isolate
-    Map<String, dynamic> detailsCache = detailsCacheString != null
-        ? await compute(jsonDecode, detailsCacheString) as Map<String, dynamic>
-        : {};
-        
-    List<Future> prefetchFutures = [];
-    bool needsSave = false;
-    for (var dept in departments) {
-      final cacheKey = 'department-details:${dept.code}:$_selectedYear:NEP';
-      if (!detailsCache.containsKey(cacheKey)) {
-        needsSave = true; // Mark that we are fetching new data
-        prefetchFutures.add(
-          fetchDepartmentDetails(code: dept.code, year: _selectedYear, type: 'NEP').then((details) {
-            detailsCache[cacheKey] = details.toJson();
-            // We will save all at once after Future.wait
-          }).catchError((e) {
-            // ignore
-          })
-        );
+    if (prefetchResult.needsSave) {
+      await prefs.setString('department_details_cache', prefetchResult.encodedDetails);
+      // After fetching and saving is complete, recalculate totals
+      if (mounted) {
+        await _calculateTotalProjectsFromDetails(departments);
       }
-    }
-
-    if (needsSave) {
-      await Future.wait(prefetchFutures);
-      final String encodedDetails = jsonEncode(detailsCache);
-      await prefs.setString('department_details_cache', encodedDetails);
-      
-      // After fetching is complete, recalculate totals
-      await _calculateTotalProjectsFromDetails(departments);
     }
   }
 
   Future<void> _saveDepartmentsCacheToDisk() async {
     final prefs = await SharedPreferences.getInstance();
-    final String encodedMap = jsonEncode(_cache.map((key, value) => MapEntry(key, value.toJson())));
+    // Offload the heavy JSON encoding to a background isolate
+    final String encodedMap = await compute(jsonEncode, _cache);
     await prefs.setString('departments_cache', encodedMap);
   }
 
@@ -328,13 +307,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (newValue != null && newValue != _selectedYear) {
       setState(() {
         _selectedYear = newValue;
-        _isChangingYear = true;
       });
-      _refreshData().then((_) {
-        if (mounted) {
-          setState(() => _isChangingYear = false);
-        }
-      });
+      _refreshData();
     }
   }
 
@@ -378,65 +352,51 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refreshData,
         color: _accentColor,
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeroSection(),
-                  const SizedBox(height: 10),
-                  _buildStatsGrid(),
-                  const SizedBox(height: 16),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    child: DepartmentCards(
-                      key: ValueKey('departments-$_selectedYear'),
-                      isLoading: _isLoading,
-                      errorMessage: _errorMessage,
-                      departments: _departments,
-                      selectedYear: _selectedYear,
-                      selectedType: 'NEP',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    child: RegionalBudgetCards(
-                      key: ValueKey('regions-$_selectedYear'),
-                      isLoading: _isRegionsLoading,
-                      errorMessage: _regionsErrorMessage,
-                      regions: _regions,
-                      selectedYear: _selectedYear,
-                    ),
-                  ),
-                  const SizedBox(height: 35),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    child: ExpenseCards(
-                      key: ValueKey('expenses-$_selectedYear'),
-                      isLoading: _isExpensesLoading,
-                      errorMessage: _expensesErrorMessage,
-                      expenses: _expenses,
-                      selectedYear: _selectedYear,
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
-            if (_isChangingYear)
-              Container(
-                color: _backgroundColor.withOpacity(0.8),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(_primaryColor),
-                    strokeWidth: 4,
-                  ),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeroSection(),
+              const SizedBox(height: 10),
+              _buildStatsGrid(),
+              const SizedBox(height: 16),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                child: DepartmentCards(
+                  key: ValueKey('departments-$_selectedYear'),
+                  isLoading: _isLoading,
+                  errorMessage: _errorMessage,
+                  departments: _departments,
+                  selectedYear: _selectedYear,
+                  selectedType: 'NEP',
                 ),
               ),
-          ],
+              const SizedBox(height: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                child: RegionalBudgetCards(
+                  key: ValueKey('regions-$_selectedYear'),
+                  isLoading: _isRegionsLoading,
+                  errorMessage: _regionsErrorMessage,
+                  regions: _regions,
+                  selectedYear: _selectedYear,
+                ),
+              ),
+              const SizedBox(height: 35),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                child: ExpenseCards(
+                  key: ValueKey('expenses-$_selectedYear'),
+                  isLoading: _isExpensesLoading,
+                  errorMessage: _expensesErrorMessage,
+                  expenses: _expenses,
+                  selectedYear: _selectedYear,
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
+          ),
         ),
       ),
     );
@@ -719,7 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
               curve: Curves.easeOutCubic,
               builder: (context, animatedValue, child) {
                 return Text(
-                  '${_formatNumber(animatedValue.toInt())} Projects',
+                  '${_formatNumber(animatedValue.toInt())} Project Tracked',
                   style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
                 );
               },
@@ -780,6 +740,51 @@ int _parseAndCalculateProjects(_ParseData payload) {
       .where((entry) => entry.key.contains(':${payload.year}:'))
       .fold<int>(0, (sum, entry) {
     final details = DepartmentDetails.fromJson(entry.value as Map<String, dynamic>);
-    return sum + details.totalProjects;
+    return sum + details.statistics.totalProjects;
   });
+}
+
+class _PrefetchPayload {
+  final String? cacheString;
+  final List<ListOfAllDepartmets> departments;
+  final String year;
+
+  _PrefetchPayload(
+    this.cacheString,
+    this.departments,
+    this.year,
+  );
+}
+
+class _PrefetchResult {
+  final String encodedDetails;
+  final bool needsSave;
+
+  _PrefetchResult(this.encodedDetails, this.needsSave);
+}
+
+Future<_PrefetchResult> _backgroundPrefetch(_PrefetchPayload payload) async {
+  Map<String, dynamic> detailsCache = {};
+  if (payload.cacheString != null && payload.cacheString!.isNotEmpty) {
+    detailsCache = jsonDecode(payload.cacheString!);
+  }
+
+  bool needsSave = false;
+  for (final dept in payload.departments) {
+    final cacheKey = 'department-details:${dept.code}:${payload.year}:NEP';
+    if (!detailsCache.containsKey(cacheKey)) {
+      try {
+        final details = await fetchDepartmentDetails(
+          code: dept.code,
+          year: payload.year,
+          combineBudgets: true,
+        );
+        detailsCache[cacheKey] = details.toJson();
+        needsSave = true;
+      } catch (e) {
+        // Log error but continue prefetching other departments
+      }
+    }
+  }
+  return _PrefetchResult(jsonEncode(detailsCache), needsSave);
 }

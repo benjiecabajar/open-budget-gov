@@ -1,4 +1,3 @@
-import 'package:budget_gov/model/funds_sources.dart';
 class DepartmentDetails {
   final String code;
   final String description;
@@ -16,8 +15,8 @@ class DepartmentDetails {
   final Statistics statistics;
   final BudgetComparison budgetComparison;
   final List<RegionBudget> regions;
-  final List<ProjectItem> projects; 
-  final List<FundSource> fundingSources; 
+  final List<Project> projects; 
+  final List<FundingSourceSummary> fundingSources; 
   final List<ExpenseCategory> expenseClassifications;
 
   DepartmentDetails({
@@ -80,11 +79,11 @@ class DepartmentDetails {
             .toList(),
 
         projects: (json['projects'] as List<dynamic>? ?? [])
-            .map((e) => ProjectItem.fromJson(e as Map<String, dynamic>))
+            .map((e) => Project.fromJson(e as Map<String, dynamic>))
             .toList(),
 
-        fundingSources: (json['fundingSources'] as List<dynamic>? ?? [])
-            .map((e) => FundSource.fromJson(e as Map<String, dynamic>))
+        fundingSources: (json['fundingSources'] as List<dynamic>? ?? []) // Changed from FundSource to FundingSourceSummary
+            .map((e) => FundingSourceSummary.fromJson(e as Map<String, dynamic>))
             .toList(),
         expenseClassifications: (json['expenseClassifications'] as List<dynamic>? ?? [])
             .map((e) => ExpenseCategory.fromJson(e as Map<String, dynamic>))
@@ -150,28 +149,28 @@ class Agency {
 class ExpenseCategory {
   final String code;
   final String description;
-  final num budget;
-  final num budgetPesos;
+  final Money nep;
+  final Money gaa;
 
   ExpenseCategory({
     required this.code,
     required this.description,
-    required this.budget,
-    required this.budgetPesos,
+    required this.nep,
+    required this.gaa,
   });
 
   factory ExpenseCategory.fromJson(Map<String, dynamic> json) => ExpenseCategory(
         code: json['code'] as String,
         description: json['description'] as String,
-        budget: json['budget'] as num? ?? 0,
-        budgetPesos: json['budgetPesos'] as num? ?? 0,
+        nep: Money.fromJson(json['nep'] as Map<String, dynamic>? ?? {}),
+        gaa: Money.fromJson(json['gaa'] as Map<String, dynamic>? ?? {}),
       );
 
   Map<String, dynamic> toJson() => {
         'code': code,
         'description': description,
-        'budget': budget,
-        'budgetPesos': budgetPesos,
+        'nep': nep.toJson(),
+        'gaa': gaa.toJson(),
       };
 }
 
@@ -393,29 +392,61 @@ class RegionBudget {
       };
 }
 
-class ProjectItem {
-  final String? prexcFpapId;
+class Project {
+  final String id;
   final String description;
   final Money nep;
   final Money gaa;
 
-  ProjectItem({
-    this.prexcFpapId,
+  Project({
+    required this.id,
     required this.description,
     required this.nep,
     required this.gaa,
   });
 
-  factory ProjectItem.fromJson(Map<String, dynamic> json) => ProjectItem(
-        prexcFpapId: json['prexcFpapId'] as String?,
+  factory Project.fromJson(Map<String, dynamic> json) => Project(
+        id: json['id'] as String? ?? json['prexcFpapId'] as String? ?? 'N/A',
         description: json['description'] as String? ?? '',
         nep: Money.fromJson(json['nep'] as Map<String, dynamic>? ?? {}),
         gaa: Money.fromJson(json['gaa'] as Map<String, dynamic>? ?? {}),
       );
 
   Map<String, dynamic> toJson() => {
-        if (prexcFpapId != null) 'prexcFpapId': prexcFpapId,
+        'id': id,
         'description': description,
+        'nep': nep.toJson(),
+        'gaa': gaa.toJson(),
+      };
+}
+
+class FundingSourceSummary {
+  final String uacsCode;
+  final String description;
+  final String? clusterDescription;
+  final Money nep;
+  final Money gaa;
+
+  FundingSourceSummary({
+    required this.uacsCode,
+    required this.description,
+    this.clusterDescription,
+    required this.nep,
+    required this.gaa,
+  });
+
+  factory FundingSourceSummary.fromJson(Map<String, dynamic> json) => FundingSourceSummary(
+        uacsCode: json['uacsCode'] as String,
+        description: json['description'] as String,
+        clusterDescription: json['clusterDescription'] as String?,
+        nep: Money.fromJson(json['nep'] as Map<String, dynamic>? ?? {}),
+        gaa: Money.fromJson(json['gaa'] as Map<String, dynamic>? ?? {}),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'uacsCode': uacsCode,
+        'description': description,
+        'clusterDescription': clusterDescription,
         'nep': nep.toJson(),
         'gaa': gaa.toJson(),
       };

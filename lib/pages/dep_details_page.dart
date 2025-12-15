@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/service/dep_details_service.dart';
@@ -14,7 +13,7 @@ class _PrefetchCounterPayload {
 }
 
 /// A top-level function to run in a background isolate for counting prefetched items.
-int _countPrefetchedInBackground(_PrefetchCounterPayload payload) {
+Future<int> _countPrefetchedInBackground(_PrefetchCounterPayload payload) async {
   if (payload.cacheString == null) return 0;
   final Map<String, dynamic> detailsCache = jsonDecode(payload.cacheString!);
   return detailsCache.keys.where((key) => key.contains(':${payload.year}:')).length;
@@ -84,7 +83,7 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
         yield 0; // No cache, no items.
       } else {
         // Use compute to avoid blocking the UI thread.
-        final count = await compute(_countPrefetchedInBackground, _PrefetchCounterPayload(detailsCacheString, widget.year));
+        final count = await _countPrefetchedInBackground(_PrefetchCounterPayload(detailsCacheString, widget.year));
         yield count;
       }
       // Stop streaming if all departments are fetched
@@ -100,7 +99,7 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
       backgroundColor: _backgroundColor,
       appBar: AppBar(
         title: Text(widget.departmentDescription,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -153,7 +152,7 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
                 final bool allDataFetched = count >= widget.totalDepartments;
                 final String loadingText = allDataFetched
                     ? 'Preparing data… hang tight.'
-                    : 'Loading data... ($count/${widget.totalDepartments})';
+                    : 'Please wait while data is loading…';
                 return Text(
                   loadingText,
                   style: TextStyle(
@@ -643,49 +642,49 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-      childAspectRatio: 1.5,
+      childAspectRatio: 2,
       children: [
         _buildStatCard(
           'Agencies',
           _formatNumber(stats.totalAgencies),
           Icons.business_rounded,
-          _primaryColor,
+ _primaryColor,
         ),
         _buildStatCard(
           'Op. Classes',
           _formatNumber(stats.totalOperatingUnitClasses),
           Icons.class_rounded,
-          _secondaryColor,
+ _secondaryColor,
         ),
         _buildStatCard(
           'Regions',
           _formatNumber(stats.totalRegions),
           Icons.map_rounded,
-          _accentColor,
+ _accentColor,
         ),
         _buildStatCard(
           'Fund Sources',
           _formatNumber(stats.totalFundingSources),
           Icons.source_rounded,
-          const Color(0xFF9C27B0), // Purple for variety
+ const Color(0xFF9C27B0), // Purple
         ),
         _buildStatCard(
           'Expense Cats.',
           _formatNumber(stats.totalExpenseClassifications),
           Icons.category_rounded,
-          _successColor,
+ _successColor,
         ),
         _buildStatCard(
           'Projects',
           _formatNumber(stats.totalProjects),
           Icons.assignment_rounded,
-          const Color(0xFFFF9800), // Orange for variety
+ _primaryColor,
         ),
       ],
     );
   }
 
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+  Widget _buildStatCard(String label, String value, IconData icon, [Color? color]) {
     return Container(
       decoration: BoxDecoration(
         color: _surfaceColor,
@@ -702,36 +701,38 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [_primaryColor, _secondaryColor]),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: Colors.white, size: 18),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.5,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      value,
+                      style: TextStyle(
+                        color: const Color.fromRGBO(46, 139, 192, 1),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
+                ),
+                Icon(icon, color: _primaryColor, size: 28),
+              ],
             ),
           ],
         ),
@@ -791,14 +792,14 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
     return Column(
       children: [
         ...visibleItems.map((ouc) {
+          final statusText = ouc.status != null ? ' (${ouc.status})' : '';
           return _buildDepartmentCard(
             title: ouc.description,
-            subtitle: 'Code: ${ouc.code}${ouc.operatingUnitCount != null ? " | Units: ${ouc.operatingUnitCount}" : ""}',
+            subtitle: 'Code: ${ouc.code}${ouc.operatingUnitCount != null ? " | Units: ${ouc.operatingUnitCount}$statusText" : ""}',
             nepAmount: ouc.nep.amountPesos,
             gaaAmount: ouc.gaa.amountPesos,
             icon: Icons.class_rounded,
             iconColor: _secondaryColor,
-            status: ouc.status,
           );
         }),
         if (isCollapsible) ...[
@@ -895,8 +896,8 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
           return _buildDepartmentCard(
             title: fs.description,
             subtitle: 'UACS: ${fs.uacsCode} ${fs.clusterDescription ?? ''}',
-            nepAmount: fs.totalBudget,
-            gaaAmount: fs.totalBudgetPesos,
+            nepAmount: fs.nep.amountPesos,
+            gaaAmount: fs.gaa.amountPesos,
             icon: Icons.source_rounded,
             iconColor: const Color(0xFF9C27B0), // Purple
           );
@@ -923,8 +924,8 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
       return _buildEmptyCard('No expense categories found.');
     }
 
-    final totalNep = expenses.fold<num>(0, (sum, exp) => sum + exp.budget);
-    final totalGaa = expenses.fold<num>(0, (sum, exp) => sum + exp.budgetPesos);
+    final totalNep = expenses.fold<num>(0, (sum, exp) => sum + exp.nep.amountPesos);
+    final totalGaa = expenses.fold<num>(0, (sum, exp) => sum + exp.gaa.amountPesos);
     final difference = totalGaa - totalNep;
     final change = (totalNep != 0) ? (difference / totalNep) * 100 : 0.0;
 
@@ -948,7 +949,6 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
     required num gaaAmount,
     required IconData icon,
     required Color iconColor,
-    String? status,
     bool isSummaryCard = false,
     num? difference,
     double? change,
@@ -1003,37 +1003,16 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
           ),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: _primaryColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  color: _primaryColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Inter', // Ensure font consistency
                 ),
-                if (status != null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: (status.toLowerCase() == 'active' ? Colors.green : Colors.red).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      status,
-                      style: TextStyle(
-                        color: status.toLowerCase() == 'active' ? Colors.green.shade800 : Colors.red.shade800,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+                children: [TextSpan(text: subtitle)],
+              ),
             ),
           ),
           trailing: TweenAnimationBuilder<double>(
@@ -1338,6 +1317,6 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
     final detailsCacheString = prefs.getString('department_details_cache');
     if (detailsCacheString == null) return 0;
     
-    return await compute(_countPrefetchedInBackground, _PrefetchCounterPayload(detailsCacheString, widget.year));
+    return await _countPrefetchedInBackground(_PrefetchCounterPayload(detailsCacheString, widget.year));
   }
 }

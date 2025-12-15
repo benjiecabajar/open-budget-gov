@@ -5,8 +5,6 @@ import 'package:budget_gov/model/funds_sources.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-// 1. Create a top-level function for parsing.
-// This function will run in a separate isolate.
 FundSource _parseFundSource(String responseBody) {
   final parsed = jsonDecode(responseBody) as Map<String, dynamic>;
   return FundSource.fromJson(parsed);
@@ -60,7 +58,8 @@ Future<FundSource> fetchFundSourceDetails({
   try {
     final ip = await getLocalNetworkIP();
     final host = defaultTargetPlatform == TargetPlatform.android
-        ? '192.168.18.193'
+        //? '192.168.18.193'
+        ? '10.230.194.2'
         : (ip ?? 'localhost');
     final uri = Uri.http('$host:3000', path, queryParameters);
     response = await http.get(uri);

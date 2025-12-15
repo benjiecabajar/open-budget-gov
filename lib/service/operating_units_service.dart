@@ -20,7 +20,6 @@ Future<OperatingUnitDetails> fetchOperatingUnitByCode({
   final prefs = await SharedPreferences.getInstance();
   final cacheKey = 'operating-unit:$code:$year:${type ?? 'default'}';
 
-  // Check cache first
   final cachedResponse = prefs.getString(cacheKey);
   if (cachedResponse != null) {
     try {
@@ -31,7 +30,7 @@ Future<OperatingUnitDetails> fetchOperatingUnitByCode({
     }
   }
 
-  // Fetch from API if not in cache or if cache is invalid
+  
   return _fetchFromApi(code, queryParameters, prefs, cacheKey);
 }
 
@@ -47,7 +46,8 @@ Future<OperatingUnitDetails> _fetchFromApi(
   try {
     final ip = await getLocalNetworkIP();
     final host = defaultTargetPlatform == TargetPlatform.android
-        ? '192.168.18.193'
+       // ? '192.168.18.193'
+        ? '10.230.194.2'
         : (ip ?? 'localhost');
     final uri = Uri.http('$host:3000', path, queryParameters);
     response = await http.get(uri);

@@ -75,7 +75,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
         ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
                 Expanded(
@@ -94,7 +94,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                               width: 36,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           const Flexible(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +104,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                                   'TapatBudget',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 20, 
+                                    fontSize: 22, 
                                     color: Color.fromRGBO(16, 78, 131, 1),
                                     letterSpacing: -0.3,
                                     height: 1.2,
@@ -137,7 +137,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                       value: widget.selectedYear,
                       items: widget.availableYears,
                       onChanged: widget.onYearChanged,
-                      width: 69,
+                      width: 70,
                       dropdownWidth: 70,
                       dropdownMaxHeight: 400,
                     ),

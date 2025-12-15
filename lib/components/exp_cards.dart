@@ -26,7 +26,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
   // Modern color palette from dep_cards.dart
   final Color _primaryColor = const Color(0xFF0F4C81); // Deep navy blue
   final Color _secondaryColor = const Color(0xFF2E8BC0); // Ocean blue
-  final Color _accentColor = const Color(0xFF00B4D8); // Vibrant teal
+// Vibrant teal
   //final Color _successColor = const Color(0xFF2E8B57); // Sea green
   final Color _errorColor = const Color(0xFFDC143C); // Crimson red
   final Color _surfaceColor = Colors.white;
@@ -150,7 +150,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4.0),
             child: Text(
-              '${expense.subClasses.length} sub-classes',
+              '${expense.subClasses.length} sub-classifications',
               style: TextStyle(
                 color: _primaryColor,
                 fontSize: 12,

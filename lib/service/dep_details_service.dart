@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:budget_gov/model/dep_details.dart';
-import 'package:budget_gov/model/funds_sources.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +18,7 @@ Future<DepartmentDetails> fetchDepartmentDetails({
   final queryParameters = {'year': year};
   if (type != null) queryParameters['type'] = type; // Use the provided type
   final prefs = await SharedPreferences.getInstance(); 
-  final cacheKey = 'department-details:$code:$year:${type ?? 'NEP'}'; // Consistent cache key
+  final cacheKey = 'department-details:$code:$year:${type ?? 'combined'}'; // Consistent cache key
 
   final cachedResponse = prefs.getString(cacheKey);
   if (cachedResponse != null) {
@@ -36,6 +35,19 @@ Future<DepartmentDetails> fetchDepartmentDetails({
 }
 
 Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) async {
+  final prefs = await SharedPreferences.getInstance();
+  final cacheKey = 'department-details:$code:$year:combined';
+
+  final cachedResponse = prefs.getString(cacheKey);
+  if (cachedResponse != null) {
+    try {
+      final decoded = jsonDecode(cachedResponse);
+      return DepartmentDetails.fromJson(decoded as Map<String, dynamic>);
+    } catch (e) {
+      // Fall through to fetch from network if parsing fails
+    }
+  }
+
   // Fetch both NEP and GAA details concurrently
   final List<DepartmentDetails> results = await Future.wait([
     fetchDepartmentDetails(code: code, year: year, type: 'NEP'),
@@ -48,10 +60,10 @@ Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) asyn
 
   // Create maps for quick lookups
   final nepAgencyMap = {for (var agency in nepDetails.agencies) agency.uacsCode: agency};
-  final nepFundingSourceMap = {for (var fs in nepDetails.fundingSources) fs.uacsCode: fs};
   final nepOuMap = {for (var ou in nepDetails.operatingUnitClasses) ou.code: ou};
   final nepRegionMap = {for (var region in nepDetails.regions) region.code: region};
   final nepExpenseMap = {for (var exp in nepDetails.expenseClassifications) exp.code: exp};
+  final nepFundingSourceMap = {for (var fs in nepDetails.fundingSources) fs.uacsCode: fs};
 
   // Merge Agency budgets
   final combinedAgencies = gaaDetails.agencies.map((gaaAgency) {
@@ -87,16 +99,14 @@ Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) asyn
   // Merge Funding Sources budgets
   final combinedFundingSources = gaaDetails.fundingSources.map((gaaFs) {
     final nepFs = nepFundingSourceMap[gaaFs.uacsCode];
-    return FundSource(
+    return FundingSourceSummary(
       uacsCode: gaaFs.uacsCode,
       description: gaaFs.description,
-      clusterCode: gaaFs.clusterCode,
       clusterDescription: gaaFs.clusterDescription,
-      totalBudget: nepFs?.totalBudget ?? 0, // NEP budget
-      totalBudgetPesos: gaaFs.totalBudgetPesos, // GAA budget
+      nep: nepFs?.nep ?? Money(amount: 0, amountPesos: 0), // NEP budget
+      gaa: gaaFs.gaa, // GAA budget
     );
   }).toList();
-
   // Manually calculate the difference and percentage change
   final nepAmountPesos = nepDetails.budgetComparison.nep.amountPesos;
   final gaaAmountPesos = gaaDetails.budgetComparison.gaa.amountPesos;
@@ -112,13 +122,13 @@ Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) asyn
     return ExpenseCategory(
       code: gaaExpense.code,
       description: gaaExpense.description,
-      budget: nepExpense?.budget ?? 0, // NEP budget
-      budgetPesos: gaaExpense.budgetPesos, // GAA budget
+      nep: nepExpense?.nep ?? Money(amount: 0, amountPesos: 0), // NEP budget
+      gaa: gaaExpense.gaa, // GAA budget
     );
   }).toList();
   // Return a new DepartmentDetails object with the merged lists
   // We use gaaDetails as the base for top-level info like totalBudget
-  return DepartmentDetails(
+  final combinedDetails = DepartmentDetails(
     code: gaaDetails.code,
     description: gaaDetails.description,
     totalBudget: gaaDetails.totalBudget, // Use GAA total budget for the main view
@@ -133,7 +143,7 @@ Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) asyn
     agencies: combinedAgencies, // Use merged agencies
     operatingUnitClasses: combinedOperatingUnits,
     regions: combinedRegions, // Use merged regions
-    projects: gaaDetails.projects, // Assuming projects are the same for NEP and GAA
+    projects: gaaDetails.projects,
     fundingSources: combinedFundingSources, 
     expenseClassifications: combinedExpenses,
     statistics: gaaDetails.statistics, 
@@ -148,6 +158,14 @@ Future<DepartmentDetails> _fetchAndCombineBudgets(String code, String year) asyn
       ),
     ),
   );
+
+  // Cache the combined result
+  try {
+    await prefs.setString(cacheKey, jsonEncode(combinedDetails.toJson()));
+  } catch (e) {
+    // Ignore caching errors
+  }
+  return combinedDetails;
 }
 
 Future<DepartmentDetails> _fetchFromApi(String code, String year, String? type, SharedPreferences prefs, String cacheKey) async {
@@ -158,7 +176,8 @@ Future<DepartmentDetails> _fetchFromApi(String code, String year, String? type, 
   try {
     final ip = await getLocalNetworkIP();
     final host = defaultTargetPlatform == TargetPlatform.android
-        ? '192.168.18.193'
+        //? '192.168.18.193'
+        ? '10.230.194.2'
         : (ip ?? 'localhost');
     final queryParameters = {
       'year': year,
