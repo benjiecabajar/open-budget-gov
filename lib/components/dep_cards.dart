@@ -1,6 +1,4 @@
 import 'dart:convert';
-
-import 'package:budget_gov/model/dep_details.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
 import 'package:budget_gov/pages/dep_details_page.dart';
@@ -79,7 +77,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
                   Text(
                     "Budget by Department",
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: _primaryColor,
                       letterSpacing: -0.3,
@@ -89,7 +87,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
                   Text(
                     "All departments with budget allocation",
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       color: Colors.grey[600],
                       height: 1.4,
                     ),
@@ -250,7 +248,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             ),
           ),
           trailing: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0.0, end: (_isCardExpanded[dept.code] ?? false) ? 0.5 : 0.0),
+            tween: Tween<double>(begin: 0.0, end: (_isCardExpanded[dept.code] ?? false) ? -0.5 : 0.0),
             duration: const Duration(milliseconds: 300),
             builder: (context, value, child) => RotationTransition(
               turns: AlwaysStoppedAnimation(value),
@@ -261,7 +259,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
                 color: _primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.keyboard_arrow_down_rounded, color: _primaryColor, size: 20),
+              child: Icon(Icons.keyboard_arrow_up_rounded, color: _primaryColor, size: 20),
             ),
           ),
           children: [
@@ -314,7 +312,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.w500)),
+        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
         Text(value, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ],
     );
@@ -327,7 +325,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
+              Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
@@ -337,7 +335,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
+              Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
@@ -358,7 +356,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
           child: Text(
             "Insertion",
-            style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500),
+            style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
           ),
         ),
         Container(
@@ -374,13 +372,13 @@ class _DepartmentCardsState extends State<DepartmentCards> {
               Expanded(
                 child: Text(
                   '${isPositive ? '+' : ''}${_formatLargeNumber(difference)}',
-                  style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
-                style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -402,13 +400,16 @@ class _DepartmentCardsState extends State<DepartmentCards> {
                 _navigateToDetails(dept);
               },
         icon: isLoading
-            ? Container()
+            ? SizedBox(
+                height: 12,
+                width: 12,
+                child: CircularProgressIndicator(strokeWidth: 2, color: _surfaceColor, valueColor: AlwaysStoppedAnimation<Color>(_surfaceColor)),
+              )
             : Icon(Icons.open_in_new_rounded, size: 16, color: _surfaceColor),
         label: isLoading
-            ? SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.5, color: _surfaceColor),
+            ? Text(
+                'Viewing...',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _surfaceColor),
               )
             : Text(
                 'View Full Details',
@@ -567,10 +568,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     );
   }
 
-  Future<void> _navigateToDetails(ListOfAllDepartmets dept) async {
-    final totalDepartments = widget.departments.length;
-    final prefetchedDetails = await _getPrefetchedDetails(dept.code);
-
+  void _navigateToDetails(ListOfAllDepartmets dept) {
     Navigator.push(
       // ignore: use_build_context_synchronously
       context, // The context is safe to use here.
@@ -579,15 +577,9 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           departmentCode: dept.code,
           departmentDescription: dept.description,
           year: widget.selectedYear,
-          initialData: prefetchedDetails,
-          prefetchedCount: 0, // This will be updated by the stream on the details page.
-          totalDepartments: totalDepartments,
+          totalDepartments: widget.departments.length, prefetchedCount: 0,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          if (prefetchedDetails != null) {
-            // Use a faster fade transition if data is ready
-            return FadeTransition(opacity: animation, child: child);
-          }
           final slideIn = SlideTransition(
             position: Tween<Offset>( 
               begin: const Offset(1.0, 0.0),
@@ -613,19 +605,6 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     });
   }
 
-  Future<DepartmentDetails?> _getPrefetchedDetails(String deptCode) async {
-    final prefs = await SharedPreferences.getInstance();
-    final detailsCacheString = prefs.getString('department_details_cache');
-    if (detailsCacheString == null) return null;
-
-    final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
-    final cacheKey = 'department-details:$deptCode:${widget.selectedYear}:NEP';
-
-    if (detailsCache.containsKey(cacheKey)) {
-      return DepartmentDetails.fromJson(detailsCache[cacheKey] as Map<String, dynamic>);
-    }
-    return null;
-  }
   Future<int> _getPrefetchedCount() async {
     final prefs = await SharedPreferences.getInstance();
     final detailsCacheString = prefs.getString('department_details_cache');

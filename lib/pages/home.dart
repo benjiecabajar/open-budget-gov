@@ -140,8 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _totalProjects = cachedData.totalProjects;
       });
 
-      _prefetchDepartmentDetails(cachedData.departments);
-      _calculateTotalProjectsFromDetails(cachedData.departments);
       return;
     }
 
@@ -174,8 +172,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _totalNepBudget = yearlyNepBudget;
         _totalDepartments = departments.length;
       });
-
-      _prefetchDepartmentDetails(departments);
     } catch (e) {
       setState(() {
         _errorMessage = e.toString();
@@ -334,27 +330,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refreshData() async {
-    // Only set loading state if data is not in cache for the new year
-    final departmentsCacheKey = '$_selectedYear-NEP';
-    final regionsCacheKey = '$_selectedYear-NEP';
-    final expensesCacheKey = '$_selectedYear-NEP';
-
     setState(() {
-      _isLoading = !_cache.containsKey(departmentsCacheKey);
-      _isRegionsLoading = !_regionsCache.containsKey(regionsCacheKey);
-      _isExpensesLoading = !_expensesCache.containsKey(expensesCacheKey);
+      _isLoading = true;
+      _isRegionsLoading = true;
+      _isExpensesLoading = true;
     });
 
     await Future.wait([
       _fetchDepartments(),
       _fetchRegions(),
       _fetchExpenses()
-    ]);
-
-    // Ensure loading spinners are turned off after fetches complete
+    ]).whenComplete(() {
     if (mounted) {
       setState(() { _isLoading = false; _isRegionsLoading = false; _isExpensesLoading = false; });
     }
+    });
   }
 
   @override
@@ -454,16 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.3),
-                  width: 1,
-                ),
-              ),
-              child: Text(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
                 "FISCAL YEAR $_selectedYear",
                 style: const TextStyle(
                   fontSize: 11,
@@ -493,6 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontWeight: FontWeight.w400,
                 height: 1.6,
                 letterSpacing: 0.3,
+            
               ),
             ),
           ],

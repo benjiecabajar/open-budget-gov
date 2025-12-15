@@ -24,8 +24,8 @@ Future<List<Expense>> fetchExpenseCategories({
     }
 
     final host = defaultTargetPlatform == TargetPlatform.android
-        //? '192.168.18.193'
-        ? '10.230.194.2'
+        ? '192.168.18.193'
+        //? '10.230.194.2'
         : (ip ?? 'localhost');
 
     final uri = Uri.http('$host:3000', path, queryParameters);

@@ -451,7 +451,7 @@ Widget _buildSimpleBudgetInfo({
           label.toUpperCase(),
           style: TextStyle(
             color: color.withOpacity(0.8),
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
           ),
@@ -487,33 +487,27 @@ Widget _buildInfoBadge({
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label.toUpperCase(),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
                 style: TextStyle(
-                  color: color.withOpacity(0.9),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: TextStyle(
-                  color: color,
+                  fontFamily: 'Inter', // Ensure font consistency
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
+                  color: color,
                 ),
+                children: [
+                  TextSpan(
+                    text: '${label.toUpperCase()}: ',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: color.withOpacity(0.9)),
+                  ),
+                  TextSpan(
+                    text: value,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -533,7 +527,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
         padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
         child: Text(
           "Insertion",
-          style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500),
+          style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.w500),
         ),
       ),
       Container(
@@ -549,13 +543,13 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
             Expanded(
               child: Text(
                 _formatLargeNumber(insertions, showSign: true),
-                style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '${changePercent >= 0 ? '+' : ''}${changePercent.toStringAsFixed(1)}%',
-              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -616,7 +610,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
         Text(
           title,
           style: TextStyle(
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
             color: _primaryColor,
             letterSpacing: -0.3,
@@ -625,7 +619,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
         Text(
           "Detailed breakdown by ${title.toLowerCase()}",
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             color: Colors.grey[600],
             height: 1.4,
           ),
@@ -642,7 +636,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-      childAspectRatio: 2,
+      childAspectRatio: 2.3,
       children: [
         _buildStatCard(
           'Agencies',

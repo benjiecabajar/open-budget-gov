@@ -42,7 +42,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           Text(
             "Regional Budget Distribution",
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: _primaryColor,
               letterSpacing: -0.3,
@@ -288,7 +288,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start, 
       children: [
-        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.w500)),
+        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -313,7 +313,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
+              Text('NEP ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(nepBudget), style: TextStyle(color: _primaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),
@@ -323,7 +323,7 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, 
             children: [
-              Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500)),
+              Text('GAA ${widget.selectedYear}', style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(gaaBudget), style: TextStyle(color: _secondaryColor, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             ],
           ),

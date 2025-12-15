@@ -29,8 +29,8 @@ Future<List<RegionalBudgetSummary>> fetchRegionalBudgetSummaries({
 
     // Determine the base URL based on the platform and available IP
     final baseUrl = defaultTargetPlatform == TargetPlatform.android
-       // ? 'http://192.168.18.193:3000'
-        ? 'http://10.230.194.2:3000'
+        ? 'http://192.168.18.193:3000'
+        //? 'http://10.230.194.2:3000'
         : ip != null
             ? 'http://$ip:3000'
             : 'http://localhost:3000';

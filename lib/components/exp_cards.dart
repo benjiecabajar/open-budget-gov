@@ -41,7 +41,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
           Text(
             'Expense Classifications',
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: _primaryColor,
               letterSpacing: -0.3,
@@ -51,7 +51,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
           Text(
             "Breakdown of budget by expense category",
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               color: Colors.grey[600],
               height: 1.4,
             ),
@@ -303,7 +303,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
               Text('NEP ${widget.selectedYear}',
                   style: TextStyle(
                       color: Colors.grey[600],
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(nepBudget),
                   style: TextStyle(
@@ -322,7 +322,7 @@ class _ExpenseCardsState extends State<ExpenseCards> {
               Text('GAA ${widget.selectedYear}',
                   style: TextStyle(
                       color: Colors.grey[600],
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500)),
               Text(_formatLargeNumber(gaaBudget),
                   style: TextStyle(
