@@ -63,6 +63,10 @@ class _BudgetData {
 
 class _HomeScreenState extends State<HomeScreen> {
   String _selectedYear = '2025';
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _regionSearchController = TextEditingController();
+  List<ListOfAllDepartmets> _filteredDepartments = [];
+  List<ListOfRegions> _filteredRegions = [];
   List<ListOfAllDepartmets> _departments = [];
   List<ListOfRegions> _regions = [];
   List<Expense> _expenses = [];
@@ -76,6 +80,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _totalDepartments = 0;
   int _totalProjects = 0;
   int _totalRegions = 0;
+  late final ScrollController _scrollController;
+  bool _showBackToTopButton = false;
 
   final List<String> _years = [
     '2020', '2021', '2022', '2023', '2024', '2025', '2026',
@@ -95,8 +101,31 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController()
+      ..addListener(() {
+        // Set state to show or hide the button based on scroll offset
+        if (_scrollController.offset >= 400 && !_showBackToTopButton) {
+          setState(() {
+            _showBackToTopButton = true;
+          });
+        } else if (_scrollController.offset < 400 && _showBackToTopButton) {
+          setState(() {
+            _showBackToTopButton = false;
+          });
+        }
+      });
     _loadCacheAndFetchData();
+    _searchController.addListener(_filterDepartments);
+    _regionSearchController.addListener(_filterRegions);
   }
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _searchController.dispose();
+    _regionSearchController.dispose();
+    super.dispose();
+  }
+  
 
   Future<void> _loadCacheAndFetchData() async {
     await _loadCachesFromDisk();
@@ -104,6 +133,68 @@ class _HomeScreenState extends State<HomeScreen> {
       _fetchDepartments();
       _fetchRegions();
       _fetchExpenses();
+    }
+  }
+
+  void _filterDepartments() {
+    final query = _searchController.text.toLowerCase();
+    setState(() {
+      _filteredDepartments = _departments
+          .where((dept) =>
+              dept.description.toLowerCase().contains(query) ||
+              dept.code.toLowerCase().contains(query))
+          .toList();
+    });
+  }
+
+  String _getRegionDescription(String code) {
+    switch (code) {
+      case '01': return 'Region I - Ilocos';
+      case '02': return 'Region II - Cagayan Valley';
+      case '03': return 'Region III - Central Luzon';
+      case '04': return 'Region IV-A - CALABARZON';
+      case '05': return 'Region V - Bicol';
+      case '06': return 'Region VI - Western Visayas';
+      case '07': return 'Region VII - Central Visayas';
+      case '08': return 'Region VIII - Eastern Visayas';
+      case '09': return 'Region IX - Zamboanga Peninsula';
+      case '10': return 'Region X - Northern Mindanao';
+      case '11': return 'Region XI - Davao';
+      case '12': return 'Region XII - SOCCSKSARGEN';
+      case '13': return 'National Capital Region (NCR)';
+      case '14': return 'Cordillera Administrative Region (CAR)';
+      case '15': return 'Autonomous Region In Muslim Mindanao (ARMM)';
+      case '16': return 'Region XIII - Caraga';
+      case '17': return 'Region IV-B - MIMAROPA';
+      case '18': return 'Negros Island Region';
+      case '19': return 'Bangsamoro Autonomous Region in Muslim Mindanao (BARMM)';
+      default: return 'N/A';
+    }
+  }
+
+  void _filterRegions() {
+    final query = _regionSearchController.text.toLowerCase();
+    setState(() {
+      _filteredRegions = _regions.where((region) {
+        final description = _getRegionDescription(region.code).toLowerCase();
+        return description.contains(query) || region.code.toLowerCase().contains(query);
+      }).toList();
+    });
+  }
+
+  Stream<int> _createPrefetchedCountStream() async* {
+    final prefs = await SharedPreferences.getInstance();
+    while (mounted) {
+      final detailsCacheString = prefs.getString('department_details_cache');
+      if (detailsCacheString == null) {
+        yield 0;
+      } else {
+        final count = await compute(
+            _countPrefetchedInBackground,
+            _ParseData(detailsCacheString, _selectedYear));
+        yield count;
+      }
+      await Future.delayed(const Duration(milliseconds: 500));
     }
   }
 
@@ -135,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final cachedData = _cache[cacheKey]!;
       setState(() {
         _departments = cachedData.departments;
+        _filteredDepartments = _departments;
         _totalNepBudget = cachedData.totalNepBudget;
         _totalDepartments = cachedData.totalDepartments;
         _totalProjects = cachedData.totalProjects;
@@ -169,6 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         _departments = departments;
+        _filteredDepartments = departments;
         _totalNepBudget = yearlyNepBudget;
         _totalDepartments = departments.length;
       });
@@ -246,6 +339,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_regionsCache.containsKey(cacheKey)) {
       final cachedRegions = _regionsCache[cacheKey]!;
       setState(() {
+        _filteredRegions = cachedRegions;
         _regions = cachedRegions;
         _totalRegions = cachedRegions.length;
       });
@@ -265,6 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _regionsCache[cacheKey] = regions;
       _saveRegionsCacheToDisk();
       setState(() {
+        _filteredRegions = regions;
         _regions = regions;
         _totalRegions = regions.length;
       });
@@ -347,6 +442,13 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void _scrollToTop() {
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -364,33 +466,31 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _refreshData,
         color: _accentColor,
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+          controller: _scrollController,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeroSection(),
-              const SizedBox(height: 10),
-              _buildStatsGrid(),
               const SizedBox(height: 16),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                child: DepartmentCards(
-                  key: ValueKey('departments-$_selectedYear'),
-                  isLoading: _isLoading,
-                  errorMessage: _errorMessage,
-                  departments: _departments,
-                  selectedYear: _selectedYear,
-                  selectedType: 'NEP',
-                ),
+              _buildStatsGrid(),
+              const SizedBox(height: 18),
+              _buildSearchField(),
+              DepartmentCards(
+                key: ValueKey('departments-$_selectedYear-${_filteredDepartments.hashCode}'),
+                isLoading: _isLoading,
+                errorMessage: _errorMessage,
+                departments: _filteredDepartments,
+                selectedYear: _selectedYear,
+                selectedType: 'NEP',
               ),
               const SizedBox(height: 10),
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
+                duration: const Duration(milliseconds: 500),
                 child: RegionalBudgetCards(
                   key: ValueKey('regions-$_selectedYear'),
                   isLoading: _isRegionsLoading,
                   errorMessage: _regionsErrorMessage,
-                  regions: _regions,
+                  regions: _filteredRegions,
                   selectedYear: _selectedYear,
                 ),
               ),
@@ -410,6 +510,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+      floatingActionButton: _showBackToTopButton
+          ? FloatingActionButton(
+              onPressed: _scrollToTop,
+              backgroundColor: _primaryColor,
+              foregroundColor: _surfaceColor,
+              tooltip: 'Back to Top',
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              elevation: 4,
+              mini: true,
+              child: const Icon(Icons.arrow_upward_rounded),
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
@@ -439,12 +554,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 32, 24, 40), 
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 50), 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.3),
+                  width: 1,
+                ),
+              ),
+              child: Text(
                 "FISCAL YEAR $_selectedYear",
                 style: const TextStyle(
                   fontSize: 11,
@@ -474,7 +598,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontWeight: FontWeight.w400,
                 height: 1.6,
                 letterSpacing: 0.3,
-            
               ),
             ),
           ],
@@ -528,6 +651,88 @@ class _HomeScreenState extends State<HomeScreen> {
     ); 
   } 
  
+  Widget _buildRegionSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+      child: TextField(
+        controller: _regionSearchController,
+        decoration: InputDecoration(
+          hintText: 'Search regions by name or code...',
+          hintStyle: TextStyle(color: Colors.grey[500]),
+          prefixIcon: Icon(Icons.search, color: _primaryColor),
+          filled: true,
+          fillColor: _surfaceColor,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[300]!),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[300]!),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: _primaryColor, width: 1.5),
+          ),
+          suffixIcon: _regionSearchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () => _regionSearchController.clear(),
+                )
+              : null,
+        ),
+        style: TextStyle(
+          color: _primaryColor,
+          fontWeight: FontWeight.w400,
+          fontSize: 15,
+        ),
+      ),
+    );
+  }
+ 
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: 'Search departments by name or code...',
+          hintStyle: TextStyle(color: Colors.grey[500]),
+          prefixIcon: Icon(Icons.search, color: _primaryColor),
+          filled: true,
+          fillColor: _surfaceColor,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[300]!),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[300]!),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: _primaryColor, width: 1.5),
+          ),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                  },
+                )
+              : null,
+        ),
+        style: TextStyle(
+          color: _primaryColor,
+          fontWeight: FontWeight.w400,
+          fontSize: 15,
+        ),
+      ),
+    );
+  }
+
   Widget _buildLargeStatCard({ 
     required Widget iconWidget, 
     required String title, 
@@ -745,4 +950,12 @@ int _parseAndCalculateProjects(_ParseData payload) {
     final details = DepartmentDetails.fromJson(entry.value as Map<String, dynamic>);
     return sum + details.statistics.totalProjects;
   });
+}
+
+/// A top-level function to run in a background isolate for counting prefetched items.
+int _countPrefetchedInBackground(_ParseData payload) {
+  if (payload.data.isEmpty) return 0;
+  final Map<String, dynamic> detailsCache = jsonDecode(payload.data);
+  return detailsCache.keys
+      .where((key) => key.contains(':${payload.year}:')).length;
 }

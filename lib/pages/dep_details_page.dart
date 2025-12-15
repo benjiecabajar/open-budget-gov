@@ -34,7 +34,7 @@ class DepartmentDetailsPage extends StatefulWidget {
     required this.year,
     required this.prefetchedCount,
     required this.totalDepartments,
-    this.prefetchedDetails, DepartmentDetails? initialData,
+    this.prefetchedDetails,
   });
 
   @override
@@ -59,6 +59,8 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
   final Color _surfaceColor = Colors.white;
   final Color _backgroundColor = const Color(0xFFF8FAFC); // Light gray background
   late Stream<int> _prefetchedCountStream;
+  late final ScrollController _scrollController;
+  bool _showBackToTopButton = false;
 
   @override
   void initState() {
@@ -72,7 +74,26 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
         combineBudgets: true,
       );
     }
+    _scrollController = ScrollController()
+      ..addListener(() {
+        if (!mounted) return;
+        // Set state to show or hide the button based on scroll offset
+        if (_scrollController.offset >= 400 && !_showBackToTopButton) {
+          setState(() {
+            _showBackToTopButton = true;
+          });
+        } else if (_scrollController.offset < 400 && _showBackToTopButton) {
+          setState(() {
+            _showBackToTopButton = false;
+          });
+        }
+      });
     _prefetchedCountStream = _createPrefetchedCountStream();
+  }
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Stream<int> _createPrefetchedCountStream() async* {
@@ -119,6 +140,24 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
           }
         },
       ),
+      floatingActionButton: _showBackToTopButton
+          ? FloatingActionButton(
+              onPressed: _scrollToTop,
+              backgroundColor: _primaryColor,
+              foregroundColor: _surfaceColor,
+              tooltip: 'Back to Top',
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              elevation: 4,
+              mini: true,
+              child: const Icon(Icons.arrow_upward_rounded),
+            )
+          : null,
+    );
+  }
+  void _scrollToTop() {
+    _scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut,
     );
   }
 
@@ -294,6 +333,7 @@ class _DepartmentDetailsPageState extends State<DepartmentDetailsPage> {
 
   Widget _buildDepartmentDetails(DepartmentDetails details) {
     return SingleChildScrollView(
+      controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,7 +491,7 @@ Widget _buildSimpleBudgetInfo({
           label.toUpperCase(),
           style: TextStyle(
             color: color.withOpacity(0.8),
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
           ),
@@ -461,7 +501,7 @@ Widget _buildSimpleBudgetInfo({
           _formatLargeNumber(amount),
           style: TextStyle(
             color: color,
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
           ),
@@ -568,7 +608,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
         _buildSectionHeader(''),
         const SizedBox(height: 16),
         _buildStats(details),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         
         // Agencies
         _buildSectionHeader('Agencies'),
@@ -636,7 +676,7 @@ Widget _buildInsertionsCard(num insertions, num changePercent) {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-      childAspectRatio: 2.3,
+      childAspectRatio: 2.1,
       children: [
         _buildStatCard(
           'Agencies',

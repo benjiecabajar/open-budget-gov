@@ -81,25 +81,30 @@ class _RegionalBudgetCardsState extends State<RegionalBudgetCards> {
               ? widget.regions.take(5).toList()
               : widget.regions;
 
-      return Column(
-        children: [
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: visibleRegions.length,
-            itemBuilder: (context, index) {
-              final region = visibleRegions[index];
-              return Padding( 
-                padding: const EdgeInsets.only(bottom: 4.0),
-                child: _buildRegionCard(region),
-              );
-            },
-          ),
-          if (isCollapsible) ...[
-            const SizedBox(height: 10),
-            _buildExpansionButton(),
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+        child: Column(
+          key: ValueKey(widget.regions.hashCode),
+          children: [
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: visibleRegions.length,
+              itemBuilder: (context, index) {
+                final region = visibleRegions[index];
+                return Padding( 
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: _buildRegionCard(region),
+                );
+              },
+            ),
+            if (isCollapsible) ...[
+              const SizedBox(height: 10),
+              _buildExpansionButton(),
+            ],
           ],
-        ],
+        ),
       );
     } else {
       return _buildEmptyState();

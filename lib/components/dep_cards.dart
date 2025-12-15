@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:budget_gov/model/dep_list.dart';
+import 'package:budget_gov/model/dep_details.dart';
 import 'package:budget_gov/pages/dep_details_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -162,25 +163,30 @@ class _DepartmentCardsState extends State<DepartmentCards> {
         ? widget.departments.take(5).toList()
         : widget.departments;
 
-    return Column(
-      children: [
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: visibleDepartments.length,
-          itemBuilder: (context, index) {
-            final dept = visibleDepartments[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4.0),
-              child: _buildDepartmentCard(dept),
-            );
-          },
-        ),
-        if (isCollapsible) ...[
-          const SizedBox(height: 16),
-          _buildExpansionButton(),
+    return AnimatedSwitcher(
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+      duration: const Duration(milliseconds: 350),
+      child: Column(
+        key: ValueKey(widget.departments.hashCode), // Unique key for the list content
+        children: [
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visibleDepartments.length,
+            itemBuilder: (context, index) {
+              final dept = visibleDepartments[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4.0),
+                child: _buildDepartmentCard(dept),
+              );
+            },
+          ),
+          if (isCollapsible) ...[
+            const SizedBox(height: 16),
+            _buildExpansionButton(),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -397,7 +403,7 @@ class _DepartmentCardsState extends State<DepartmentCards> {
             ? null
             : () {
                 setState(() => _loadingDeptCode = dept.code);
-                _navigateToDetails(dept);
+                _navigateToDetails(dept); // This will now handle fetching prefetched data
               },
         icon: isLoading
             ? SizedBox(
@@ -568,7 +574,13 @@ class _DepartmentCardsState extends State<DepartmentCards> {
     );
   }
 
-  void _navigateToDetails(ListOfAllDepartmets dept) {
+  Future<void> _navigateToDetails(ListOfAllDepartmets dept) async {
+    // Check for prefetched data before navigating.
+    final prefetchedDetails = await _getPrefetchedDetails(dept.code);
+
+    // The context is safe to use here because this is an async method in a stateful widget.
+    // The check for `mounted` in the `then()` block ensures safety after the async gap.
+    // ignore: use_build_context_synchronously
     Navigator.push(
       // ignore: use_build_context_synchronously
       context, // The context is safe to use here.
@@ -577,7 +589,9 @@ class _DepartmentCardsState extends State<DepartmentCards> {
           departmentCode: dept.code,
           departmentDescription: dept.description,
           year: widget.selectedYear,
-          totalDepartments: widget.departments.length, prefetchedCount: 0,
+          totalDepartments: widget.departments.length,
+          prefetchedCount: 0, // This is handled by a stream on the details page.
+          prefetchedDetails: prefetchedDetails, // Pass the prefetched data.
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final slideIn = SlideTransition(
@@ -603,6 +617,22 @@ class _DepartmentCardsState extends State<DepartmentCards> {
         });
       }
     });
+  }
+
+  /// Checks the local cache for prefetched department details.
+  Future<DepartmentDetails?> _getPrefetchedDetails(String deptCode) async {
+    final prefs = await SharedPreferences.getInstance();
+    final detailsCacheString = prefs.getString('department_details_cache');
+    if (detailsCacheString == null) return null;
+
+    final Map<String, dynamic> detailsCache = jsonDecode(detailsCacheString);
+    // Use a consistent cache key format.
+    final cacheKey = 'department-details:$deptCode:${widget.selectedYear}:combined';
+
+    if (detailsCache.containsKey(cacheKey)) {
+      return DepartmentDetails.fromJson(detailsCache[cacheKey] as Map<String, dynamic>);
+    }
+    return null;
   }
 
   Future<int> _getPrefetchedCount() async {
