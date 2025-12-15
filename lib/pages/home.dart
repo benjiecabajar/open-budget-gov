@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
         try {
           final details = await fetchDepartmentDetails(
             code: dept.code,
-            year: _selectedYear,
+            year: _selectedYear, 
             combineBudgets: true,
           );
           detailsCache[cacheKey] = details.toJson();
