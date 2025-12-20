@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:budget_gov/model/list_of_departments.dart';
+import 'package:budget_gov/model/dep_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -42,6 +42,7 @@ Future<List<ListOfAllDepartmets>> fetchListOfAllDepartments({
 
     final baseUrl = defaultTargetPlatform == TargetPlatform.android
         ? 'http://192.168.18.193:3000/api/v1/departments/'
+ 
         : ip != null
             ? 'http://$ip:3000/api/v1/departments/'
             : 'http://localhost:3000/api/v1/departments/';

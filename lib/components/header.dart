@@ -14,14 +14,14 @@ class Header extends StatefulWidget implements PreferredSizeWidget {
     required this.selectedType,
     required this.availableYears,
     required this.onYearChanged,
-    required this.onTypeChanged,
+    required this.onTypeChanged, required Color color, required Future<void> Function() onRefresh,
   });
 
   @override
   State<Header> createState() => _HeaderState();
 
   @override
-  Size get preferredSize => const Size.fromHeight(68);
+  Size get preferredSize => const Size.fromHeight(60);
 }
 
 class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
@@ -56,20 +56,26 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return AppBar(
       automaticallyImplyLeading: false,
-      toolbarHeight: 68,
+      toolbarHeight: 80,
       elevation: 0,
       backgroundColor: Colors.transparent,
       flexibleSpace: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1976D2)],
+            colors: [const Color.fromARGB(255, 255, 255, 255).withOpacity(0.9), Colors.white.withOpacity(0.7)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
+          ),
+          border: Border(
+            bottom: BorderSide(
+              color: Colors.grey[300]!,
+              width: 1.0,
+            ),
           ),
         ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
                 Expanded(
@@ -84,11 +90,11 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                             ),
                             child: Image.asset(
                               'assets/images/icon.png',
-                              height: 40,
-                              width: 40,
+                              height: 36,
+                              width: 36,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           const Flexible(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,20 +103,20 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                                 Text(
                                   'TapatBudget',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 25,
-                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 22, 
+                                    color: Color.fromRGBO(16, 78, 131, 1),
                                     letterSpacing: -0.3,
                                     height: 1.2,
-                                  ),
+                            ),
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'Philippine Budget Transparency',
+                                  'Philippine Budget Transparency', 
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w500,
                                     fontSize: 10,
-                                    color: Colors.white70,
+                                    color: Color.fromARGB(179, 40, 40, 40),
                                     letterSpacing: 0.5,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -131,8 +137,8 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                       value: widget.selectedYear,
                       items: widget.availableYears,
                       onChanged: widget.onYearChanged,
-                      width: 90,
-                      dropdownWidth: 90,
+                      width: 70,
+                      dropdownWidth: 70,
                       dropdownMaxHeight: 400,
                     ),
                   ),
@@ -149,20 +155,20 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
     required String value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
-    double width = 90,
-    double dropdownWidth = 100,
+    double width = 65,
+    double dropdownWidth = 65,
     double dropdownMaxHeight = 300,
   }) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: Container(
-        height: 35,
+        height: 32,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(12),
+          color: const Color.fromRGBO(16, 77, 130, 1),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(
-            color: Colors.white.withOpacity(0.3),
-            width: 1.5,
+            color: const Color.fromARGB(255, 221, 221, 221).withOpacity(0.3),
+            width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
@@ -178,37 +184,23 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
             isExpanded: true,
             onChanged: onChanged,
             items: items.map((item) {
-              final isSelected = item == value;
               return DropdownMenuItem<String>(
                 value: item,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isSelected 
-                        ? Colors.white.withOpacity(0.15)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        item,
-                        style: TextStyle(
-                          color: isSelected ? Colors.white : Colors.white.withOpacity(0.9),
-                          fontSize: 14,
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
+                child: Center(
+                  child: Text(
+                    item,
+                    style: TextStyle(
+                      color: item == value ? Colors.white : Colors.white.withOpacity(0.9),
+                      fontSize: 13,
+                      fontWeight: item == value ? FontWeight.w800 : FontWeight.w600,
+                    ),
                   ),
                 ),
               );
             }).toList(),
             buttonStyleData: ButtonStyleData(
               width: width,
-              height: 35,
+              height: 32,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
@@ -218,22 +210,18 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
               maxHeight: dropdownMaxHeight,
               width: dropdownWidth,
               decoration: BoxDecoration(
-                color: const Color(0xFF1565C0),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.3),
-                  width: 1.5,
-                ),
+                color: const Color.fromRGBO(16, 77, 130, 1),
+                borderRadius: BorderRadius.circular(3),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
               padding: const EdgeInsets.symmetric(vertical: 8),
-              offset: const Offset(0, -4),
+              offset: const Offset(0, 1),
             ),
             menuItemStyleData: const MenuItemStyleData(
               height: 40,
@@ -242,7 +230,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
             iconStyleData: const IconStyleData(
               icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                size: 20,
+                size: 11,
                 color: Colors.white,
               ),
             ),
@@ -253,7 +241,7 @@ class _HeaderState extends State<Header> with SingleTickerProviderStateMixin {
                     value,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 15,
+                      fontSize: 12,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.3,
                     ),
