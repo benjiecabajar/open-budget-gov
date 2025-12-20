@@ -177,7 +177,6 @@ Future<DepartmentDetails> _fetchFromApi(String code, String year, String? type, 
     final ip = await getLocalNetworkIP();
     final host = defaultTargetPlatform == TargetPlatform.android
         ? '192.168.18.193'
-        //? '10.230.194.2'
         : (ip ?? 'localhost');
     final queryParameters = {
       'year': year,

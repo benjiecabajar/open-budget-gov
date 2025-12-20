@@ -28,7 +28,7 @@ Future<DepartmentRegionalBudget> fetchDepartmentRegionalBudget({
 
     final baseUrl = defaultTargetPlatform == TargetPlatform.android
         ? 'http://192.168.18.193:3000/api/v1/budget/total'
-        //? 'http://10.230.194.2:3000/api/v1/budget/total'//? '10.230.194.2'
+
         : ip != null
             ? 'http://$ip:3000/api/v1/budget/total'
             : 'http://localhost:3000/api/v1/budget/total';

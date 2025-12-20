@@ -47,7 +47,6 @@ Future<OperatingUnitDetails> _fetchFromApi(
     final ip = await getLocalNetworkIP();
     final host = defaultTargetPlatform == TargetPlatform.android
         ? '192.168.18.193'
-        //? '10.230.194.2'
         : (ip ?? 'localhost');
     final uri = Uri.http('$host:3000', path, queryParameters);
     response = await http.get(uri);
