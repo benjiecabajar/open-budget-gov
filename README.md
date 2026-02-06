@@ -1,3 +1,2 @@
-# budget_gov
+A Open Budget Application is a mobile-based system designed to promote transparency and accessibility in public and organizational budgeting. The app allows users to view budget allocations, track expenditures, and access financial reports directly from their mobile devices through a clean and user-friendly interface. Its goal is to make financial information easier to understand, encourage accountability, and support informed decision-making for communities and organizations.
 
-A new Flutter project.
